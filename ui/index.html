@@ -1,0 +1,2070 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>optterm terminal</title>
+<meta name="claude:search" content="A cream, frosted-glass options-positioning terminal for ES/SPX and NQ/NDX futures, laid out like a professional market-data terminal. Users drag panels such as gamma exposure, key levels, implied volatility and premium flow around a board, switch between individual and grouped data views, and load preset layouts from a side menu. Users sign in or create a free account first, are offered an Advanced upgrade once, and have an account menu with settings, support and FAQ. Similar to a Bloomberg-style trading dashboard.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  color-scheme:light;
+  --bg:#f2eadc; --ink:#221d17; --muted:#6f6558; --dim:#9d9284;
+  --line:rgba(80,58,30,.14); --line2:rgba(80,58,30,.07);
+  --glass:linear-gradient(180deg,rgba(255,253,248,.74),rgba(255,250,241,.52));
+  --edge:rgba(255,255,255,.8);
+  --shadow:0 0 0 1px rgba(110,82,45,.09),0 14px 34px -18px rgba(90,62,28,.35),inset 0 1px 0 rgba(255,255,255,.95);
+  --up:#16774a; --dn:#b2392c; --amb:#b5690b; --blu:#2a5b98; --vio:#6a54a6;
+  --upbg:rgba(22,119,74,.09); --dnbg:rgba(178,57,44,.09);
+  --mono:"IBM Plex Mono",ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+  --sans:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+}
+*{box-sizing:border-box;min-width:0}
+html{background:#efe5d4}
+body{margin:0;color:var(--ink);font:14px/1.45 var(--sans);overflow-x:clip;-webkit-font-smoothing:antialiased;font-variant-numeric:tabular-nums}
+body{min-height:100vh;background:
+  radial-gradient(900px 640px at 8% -6%,rgba(247,205,165,.75),transparent 62%),
+  radial-gradient(820px 620px at 104% 18%,rgba(201,219,190,.7),transparent 60%),
+  radial-gradient(900px 700px at 46% 112%,rgba(246,224,168,.65),transparent 62%),
+  linear-gradient(180deg,#f6efe3,#efe5d4)}
+button{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--amb);outline-offset:2px}
+
+.glass{background:var(--glass);border:1px solid var(--edge);box-shadow:var(--shadow);
+  backdrop-filter:blur(22px) saturate(160%);-webkit-backdrop-filter:blur(22px) saturate(160%)}
+
+/* app frame */
+.app{display:grid;grid-template-columns:276px minmax(0,1fr);gap:16px;padding:16px;max-width:1720px;margin:0 auto}
+aside{position:sticky;top:16px;height:calc(100vh - 32px);overflow:auto;border-radius:20px;padding:16px 14px;display:flex;flex-direction:column;gap:18px}
+main{display:flex;flex-direction:column;gap:14px}
+
+.brand{display:flex;align-items:center;gap:10px;padding:2px 4px}
+.logo{width:32px;height:32px;border-radius:10px;display:grid;place-items:center;background:#221d17;color:#f6efe3}
+.brand b{font-size:16px;letter-spacing:.1px}
+.xclose{display:none;margin-left:auto;all:unset;cursor:pointer;width:32px;height:32px;place-items:center;border-radius:9px;color:var(--muted)}
+.xclose:hover{background:rgba(80,58,30,.1);color:var(--ink)}
+.brand small{display:block;color:var(--muted);font-size:12px;font-weight:500;margin-top:-2px}
+
+.sec h3{margin:0 0 8px 4px;font-size:12px;font-weight:600;color:var(--muted)}
+.sec p.hint{margin:8px 4px 0;font-size:12px;color:var(--dim);line-height:1.45}
+
+.inst{display:grid;gap:8px}
+.inst button{all:unset;box-sizing:border-box;cursor:pointer;display:grid;grid-template-columns:1fr auto;gap:2px 10px;padding:11px 12px;border-radius:14px;
+  background:rgba(255,255,255,.35);border:1px solid rgba(255,255,255,.6);transition:background .15s,box-shadow .15s}
+.inst button:hover{background:rgba(255,255,255,.6)}
+.inst button[aria-pressed=true]{background:#221d17;color:#f6efe3;border-color:#221d17;box-shadow:0 10px 24px -14px rgba(34,29,23,.8)}
+.inst .sym{font:600 14px var(--mono)}
+.inst .nm{font-size:12px;opacity:.7;grid-column:1}
+.inst .px{font:500 13px var(--mono);text-align:right}
+.inst .ch{font:500 12px var(--mono);text-align:right}
+.inst button[aria-pressed=true] .ch.up{color:#7fd6a7}.inst button[aria-pressed=true] .ch.dn{color:#f3a091}
+
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;padding:3px;border-radius:12px;background:rgba(80,58,30,.07);border:1px solid var(--line2)}
+.seg button{all:unset;cursor:pointer;text-align:center;padding:8px 6px;border-radius:9px;font-weight:600;font-size:13px;color:var(--muted)}
+.seg button[aria-pressed=true]{background:rgba(255,255,255,.9);color:var(--ink);box-shadow:0 1px 2px rgba(80,58,30,.15),inset 0 1px 0 #fff}
+
+.presets{display:grid;gap:8px}
+.preset{all:unset;box-sizing:border-box;cursor:pointer;display:grid;grid-template-columns:64px 1fr;gap:10px;align-items:center;padding:8px;border-radius:13px;border:1px solid transparent}
+.preset:hover{background:rgba(255,255,255,.45)}
+.preset[aria-pressed=true]{background:rgba(255,255,255,.7);border-color:rgba(181,105,11,.35)}
+.preset b{font-size:13px;display:block}.preset span{font-size:12px;color:var(--muted);line-height:1.35;display:block}
+.thumb{display:grid;grid-template-columns:repeat(12,1fr);gap:2px;padding:4px;border-radius:7px;background:rgba(80,58,30,.08);aspect-ratio:4/3;align-content:start}
+.thumb i{height:9px;border-radius:2px;background:rgba(34,29,23,.28)}
+.preset[aria-pressed=true] .thumb i{background:rgba(181,105,11,.55)}
+
+#libZone{border-radius:14px;padding:8px;margin:0 -4px;border:1.5px dashed transparent;transition:.15s}
+#libZone.drop-remove{border-color:var(--dn);background:var(--dnbg)}
+.libcat{font-size:11.5px;color:var(--dim);margin:8px 4px 4px;font-weight:600}
+.chip{display:flex;align-items:center;gap:8px;padding:7px 8px;border-radius:10px;cursor:grab;touch-action:none;user-select:none;
+  background:rgba(255,255,255,.5);border:1px solid rgba(255,255,255,.7);margin-bottom:6px;font-size:13px}
+.chip:hover{background:rgba(255,255,255,.8)}
+.chip .add{margin-left:auto;all:unset;cursor:pointer;width:24px;height:24px;display:grid;place-items:center;border-radius:7px;color:var(--muted);font-weight:600}
+.chip .add:hover{background:rgba(80,58,30,.1);color:var(--ink)}
+.libempty{font-size:12px;color:var(--dim);padding:6px 4px}
+.code{font:600 10.5px var(--mono);letter-spacing:.3px;padding:2px 6px;border-radius:5px;background:#221d17;color:#f3e6cf;white-space:nowrap}
+
+.foot{margin-top:auto;display:flex;gap:6px;flex-wrap:wrap}
+.btn{all:unset;cursor:pointer;padding:7px 11px;border-radius:9px;font-size:12.5px;font-weight:600;color:var(--muted);background:rgba(255,255,255,.45);border:1px solid rgba(255,255,255,.7)}
+.btn:hover{color:var(--ink);background:rgba(255,255,255,.8)}
+.btn:disabled{opacity:.4;cursor:default}
+
+/* security header */
+.sechdr{border-radius:18px;padding:12px 16px;display:flex;align-items:center;gap:22px;flex-wrap:wrap}
+.menu{display:none}
+.tick{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.tick .tk{font:600 20px var(--mono);letter-spacing:-.3px}
+.tick .tk small{font:500 12px var(--mono);color:var(--amb);margin-left:6px}
+.tick .nm{color:var(--muted);font-size:13px}
+.quote{display:flex;gap:22px;align-items:baseline;flex-wrap:wrap}
+.q{display:flex;flex-direction:column}
+.q .l{font-size:11.5px;color:var(--dim)}
+.q .v{font:600 15px var(--mono)}
+.q .v.big{font-size:22px}
+.hdr-r{margin-left:auto;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.pill{font:600 11.5px var(--sans);padding:4px 9px;border-radius:99px;border:1px solid var(--line);background:rgba(255,255,255,.5);color:var(--muted);white-space:nowrap}
+.pill.demopill{color:var(--vio);border-color:rgba(106,84,166,.3);background:rgba(106,84,166,.08)}
+.pill.warn{color:var(--amb);border-color:rgba(181,105,11,.3);background:rgba(181,105,11,.08)}
+.pill b{font-family:var(--mono);color:var(--ink)}
+.up{color:var(--up)}.dn{color:var(--dn)}.am{color:var(--amb)}
+
+.toolbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:0 4px;color:var(--muted);font-size:12.5px}
+.toolbar b{color:var(--ink)}
+
+/* board */
+#board{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:14px;align-items:stretch;min-height:300px}
+.w{border-radius:16px;display:flex;flex-direction:column;overflow:hidden}
+.sp3{grid-column:span 3}.sp4{grid-column:span 4}.sp6{grid-column:span 6}.sp8{grid-column:span 8}.sp12{grid-column:span 12}
+@media (max-width:1280px){.sp3,.sp4{grid-column:span 6}.sp8{grid-column:span 12}}
+@media (max-width:760px){.sp3,.sp4,.sp6,.sp8{grid-column:span 12}}
+.wh{display:flex;align-items:center;gap:8px;padding:6px 6px 6px 8px;border-bottom:1px solid var(--line2);background:rgba(255,255,255,.32);cursor:grab;touch-action:none;user-select:none}
+.grip{all:unset;cursor:grab;width:26px;height:28px;display:grid;place-items:center;border-radius:7px;color:var(--dim)}
+.grip:hover,.grip:focus-visible{color:var(--ink);background:rgba(80,58,30,.08)}
+.wh .ttl{font-weight:600;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wh .sub{font-size:11.5px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tools{margin-left:auto;display:flex;gap:2px;flex:none}
+.tools button{all:unset;cursor:pointer;height:28px;min-width:28px;padding:0 6px;display:grid;place-items:center;border-radius:7px;color:var(--dim);font:600 11px var(--mono)}
+.tools button:hover{color:var(--ink);background:rgba(80,58,30,.08)}
+.wb{padding:12px 14px 14px;flex:1;display:flex;flex-direction:column;gap:12px;container-type:inline-size}
+@container (max-width:600px){.t .oi,.t .rng{display:none}}
+@container (max-width:420px){.t .bar{display:none}}
+.empty{grid-column:1/-1;border:1.5px dashed var(--line);border-radius:16px;display:grid;place-items:center;padding:60px 20px;color:var(--muted);text-align:center}
+
+/* drag */
+.ph{border:1.5px dashed rgba(181,105,11,.55);background:rgba(181,105,11,.07);border-radius:16px}
+.ghost{position:fixed;left:0;top:0;z-index:80;pointer-events:none;border-radius:16px;overflow:hidden;opacity:.94;
+  box-shadow:0 30px 60px -20px rgba(70,48,20,.45),0 0 0 1px rgba(181,105,11,.3)}
+.ghost .wb{opacity:.55}
+body.dragging,body.dragging *{cursor:grabbing!important}
+body.dragging{user-select:none}
+
+/* data atoms: terminal style */
+.strip{display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));border:1px solid var(--line2);border-radius:11px;background:rgba(255,255,255,.4);overflow:hidden}
+.strip>div{padding:8px 10px;border-right:1px solid var(--line2)}
+.strip>div:last-child{border-right:0}
+.strip .l{font-size:11.5px;color:var(--muted);white-space:nowrap}
+.strip .v{font:600 16px var(--mono);white-space:nowrap}
+.strip .c{font:500 11.5px var(--mono);color:var(--dim);white-space:nowrap}
+
+table.t{width:100%;border-collapse:collapse;font:12.5px var(--mono)}
+.t th{font:600 11px var(--sans);color:var(--dim);text-align:left;padding:5px 6px;border-bottom:1px solid var(--line);white-space:nowrap}
+.t td{padding:5px 6px;border-bottom:1px solid var(--line2);white-space:nowrap}
+.t tr:last-child td{border-bottom:0}
+.t .n{text-align:right}
+.t td.lbl{font-family:var(--sans);font-size:12.5px}
+.t tbody tr:hover td{background:rgba(255,255,255,.45)}
+.t tr.spot td{background:rgba(34,29,23,.06);font-weight:600}
+.t tr.spotline td{padding:0;border-bottom:2px solid var(--ink)}
+.scroll{overflow:auto}
+.tall{max-height:360px}
+.tall thead th{position:sticky;top:0;background:#f7f0e4;z-index:1}
+.tag{display:inline-block;font:600 10px var(--mono);padding:1px 5px;border-radius:4px;margin-left:6px;vertical-align:1px}
+.tag.g{background:var(--upbg);color:var(--up)}.tag.r{background:var(--dnbg);color:var(--dn)}.tag.a{background:rgba(181,105,11,.12);color:var(--amb)}.tag.b{background:rgba(42,91,152,.1);color:var(--blu)}.tag.v{background:rgba(106,84,166,.1);color:var(--vio)}
+.cellbar{position:relative;height:8px;width:90px;background:rgba(80,58,30,.06);border-radius:2px}
+.cellbar::after{content:"";position:absolute;left:50%;top:-2px;bottom:-2px;width:1px;background:var(--line)}
+.cellbar i{position:absolute;top:0;bottom:0;border-radius:2px}
+.sw{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:7px;vertical-align:0}
+
+.bias{display:flex;align-items:flex-end;justify-content:space-between;gap:12px}
+.bias .big{font:700 30px/1 var(--sans);letter-spacing:-.6px}
+.bias .lab{font-size:11.5px;color:var(--muted);margin-bottom:4px}
+.kvs{display:grid;grid-template-columns:auto auto;gap:2px 14px;font:12.5px var(--mono)}
+.kvs span{color:var(--muted);font-family:var(--sans)}
+.kvs b{text-align:right;font-weight:600}
+.meter{position:relative;height:8px;border-radius:99px;background:linear-gradient(90deg,rgba(178,57,44,.55),rgba(80,58,30,.1) 50%,rgba(22,119,74,.6))}
+.meter i{position:absolute;top:50%;width:14px;height:14px;border-radius:50%;background:#fff;border:2px solid #221d17;transform:translate(-50%,-50%)}
+.ml{display:flex;justify-content:space-between;font-size:11px;color:var(--dim);margin-top:-6px}
+.fine{margin:0;font-size:11.5px;color:var(--dim)}
+
+.legend{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--muted)}
+.legend i{display:inline-block;width:10px;height:3px;border-radius:2px;margin-right:6px;vertical-align:3px}
+.chart{position:relative;width:100%}
+.chart svg{display:block;width:100%;overflow:visible}
+.chart text{font-family:var(--mono);font-size:10.5px;fill:var(--dim)}
+
+.range{position:relative;height:34px;margin:4px 6px 0}
+.range .trk{position:absolute;left:0;right:0;top:14px;height:6px;border-radius:4px;background:rgba(106,84,166,.12)}
+.range .b1{position:absolute;top:14px;height:6px;background:rgba(106,84,166,.3);border-radius:4px}
+.range .mk{position:absolute;top:6px;width:2px;height:22px;background:var(--ink);transform:translateX(-1px)}
+.range .mk.f{background:var(--amb)}
+.range .lb{position:absolute;top:-6px;font:600 10.5px var(--mono);transform:translateX(-50%);white-space:nowrap}
+
+.oibar{display:grid;grid-template-columns:64px 1fr 1fr;gap:6px;align-items:center;font:12px var(--mono)}
+.oibar .c,.oibar .p{height:10px;border-radius:2px}
+.oibar .p{justify-self:end;background:rgba(178,57,44,.55)}.oibar .c{background:rgba(22,119,74,.55)}
+
+.tip{position:fixed;z-index:90;pointer-events:none;padding:8px 10px;border-radius:10px;font:12px var(--mono);
+  background:rgba(255,252,246,.92);border:1px solid var(--line);box-shadow:0 12px 28px -12px rgba(70,48,20,.4);backdrop-filter:blur(10px);opacity:0;transition:opacity .1s;white-space:nowrap}
+.tip .h{font-family:var(--sans);color:var(--muted);margin-bottom:3px}
+
+footer{border-radius:16px;padding:12px 16px;font-size:12px;color:var(--muted);line-height:1.6}
+footer summary{cursor:pointer;font-weight:600;color:var(--ink);margin-top:6px}
+footer pre{font:11.5px/1.5 var(--mono);background:rgba(255,255,255,.5);border:1px solid var(--line2);border-radius:10px;padding:10px;overflow:auto;max-height:300px}
+
+/* sign-in */
+.app[hidden]{display:none}
+.login{position:fixed;inset:0;z-index:110;display:grid;place-items:center;padding:20px;overflow:auto}
+.login[hidden]{display:none}
+.lcard{width:min(420px,100%);border-radius:26px;padding:30px 28px 24px}
+.lcard .brand{margin-bottom:22px}
+.lcard h1{font-size:30px;line-height:1.1;letter-spacing:-.6px;margin:0 0 6px}
+.lcard p.sub{margin:0 0 22px;color:var(--muted);font-size:15px}
+.fld{display:grid;gap:6px;margin-bottom:14px}
+.fld label{font-size:13px;font-weight:600}
+.inp{position:relative}
+.fld input[type=text],.fld input[type=password]{width:100%;height:46px;padding:0 14px;border-radius:12px;font:16px var(--sans);color:var(--ink);
+  background:rgba(255,255,255,.7);border:1px solid rgba(80,58,30,.18);box-shadow:inset 0 1px 2px rgba(80,58,30,.06);outline:none}
+.fld input:focus{border-color:var(--amb);box-shadow:0 0 0 3px rgba(181,105,11,.15)}
+.fld input[aria-invalid=true]{border-color:var(--dn)}
+.peek{all:unset;cursor:pointer;position:absolute;right:6px;top:6px;height:34px;padding:0 10px;border-radius:8px;font-size:12.5px;font-weight:600;color:var(--muted)}
+.peek:hover{background:rgba(80,58,30,.08);color:var(--ink)}
+.peek:focus-visible{outline:2px solid var(--amb)}
+.caps{font-size:12px;color:var(--amb)}
+.lab2{display:flex;justify-content:space-between;align-items:baseline}
+.lnk{all:unset;cursor:pointer;color:var(--amb);font-weight:600;font-size:13px;border-radius:4px}
+.lnk:hover{text-decoration:underline}.lnk:focus-visible{outline:2px solid var(--amb);outline-offset:2px}
+.alt{margin:14px 0 0;font-size:13.5px;color:var(--muted);text-align:center}
+.help{font-size:12px;color:var(--dim)}
+.meterbar{height:4px;border-radius:3px;background:rgba(80,58,30,.1);overflow:hidden}
+.meterbar i{display:block;height:100%;width:0;border-radius:3px;transition:width .2s,background .2s}
+.lok{margin:0 0 14px;padding:10px 12px;border-radius:12px;font-size:13px;color:var(--up);background:var(--upbg);border:1px solid rgba(22,119,74,.2)}
+.okmark{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:var(--upbg);color:var(--up);margin-bottom:14px}
+.fld input[type=email]{width:100%;height:46px;padding:0 14px;border-radius:12px;font:16px var(--sans);color:var(--ink);
+  background:rgba(255,255,255,.7);border:1px solid rgba(80,58,30,.18);box-shadow:inset 0 1px 2px rgba(80,58,30,.06);outline:none}
+.inp input{padding-right:64px!important}
+.lrow{display:flex;align-items:center;gap:8px;font-size:13.5px;color:var(--muted);margin:2px 0 18px;min-height:24px}
+.lrow input{width:18px;height:18px;accent-color:#221d17}
+.lbtn{width:100%;height:48px;border:0;border-radius:13px;background:#221d17;color:#f6efe3;font:600 15px var(--sans);cursor:pointer}
+.lbtn:hover{background:#3a3128}.lbtn:disabled{opacity:.6;cursor:wait}
+.lerr{min-height:20px;margin:10px 0 0;font-size:13px;color:var(--dn)}
+.lnote{margin-top:16px;padding:10px 12px;border-radius:12px;font-size:12.5px;line-height:1.5;color:var(--vio);background:rgba(106,84,166,.08);border:1px solid rgba(106,84,166,.2)}
+.lnote b{font-family:var(--mono)}
+.lfoot{margin-top:18px;font-size:11.5px;color:var(--dim);line-height:1.5}
+.who{display:flex;align-items:center;gap:8px;width:100%;padding:8px 10px;border-radius:12px;background:rgba(255,255,255,.45);border:1px solid rgba(255,255,255,.7);font-size:12.5px;color:var(--muted)}
+.who b{color:var(--ink);font-family:var(--mono)}
+.who .btn{margin-left:auto;padding:5px 9px}
+.av{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;background:#221d17;color:#f6efe3;font:600 11px var(--mono);flex:none}
+
+/* account, plans, upgrade prompt */
+.acctbtn{all:unset;cursor:pointer;display:flex;align-items:center;gap:8px;padding:4px 10px 4px 4px;border-radius:99px;background:rgba(255,255,255,.55);border:1px solid rgba(255,255,255,.85);font:600 12.5px var(--sans);white-space:nowrap}
+.acctbtn:hover{background:#fff}
+.plan{font:600 10px var(--mono);letter-spacing:.4px;padding:2px 6px;border-radius:5px;background:rgba(80,58,30,.1);color:var(--muted)}
+.plan.adv{background:linear-gradient(135deg,#b5690b,#d39a3a);color:#fff}
+.plan.own{background:#221d17;color:#f6efe3}
+.devbtn{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:6px;padding:5px 11px;border-radius:99px;background:#221d17;color:#f6efe3;font:600 11.5px var(--mono);letter-spacing:.4px}
+.devbtn:hover{background:#3a3128}.devbtn:focus-visible{outline:2px solid var(--amb);outline-offset:2px}
+.devbtn[hidden]{display:none}
+#dev .av{background:#221d17;color:#f6efe3;font:600 15px var(--mono)}
+.vseg{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.vseg button{all:unset;cursor:pointer;text-align:center;padding:10px 6px;border-radius:11px;font-weight:600;font-size:13.5px;background:rgba(255,255,255,.5);border:1px solid rgba(80,58,30,.12)}
+.vseg button[aria-pressed=true]{background:#221d17;color:#f6efe3;border-color:#221d17}
+.vseg button:focus-visible{outline:2px solid var(--amb);outline-offset:2px}
+.dnote{font-size:12.5px;color:var(--muted);margin:10px 0 0;line-height:1.45}
+.drow{display:flex;flex-wrap:wrap;gap:8px}
+.dlog{width:100%;border-collapse:collapse;font:12px var(--mono)}
+.dlog th{font:600 11px var(--sans);color:var(--muted);text-align:left;padding:0 6px 6px}
+.dlog td{padding:5px 6px;border-top:1px solid var(--line2);white-space:nowrap}
+.dlog td.u{white-space:normal;overflow-wrap:anywhere}
+.dlog .ok{color:var(--up)}.dlog .bad{color:var(--dn)}
+.dkeys{font:12px var(--mono);margin:0;padding:0;list-style:none;max-height:180px;overflow:auto}
+.dkeys li{display:flex;justify-content:space-between;gap:10px;padding:4px 0;border-bottom:1px solid var(--line2)}
+.dkeys li span:last-child{color:var(--dim)}
+.dout{width:100%;min-height:70px!important;font:12px var(--mono)!important}
+.dpre{font:12px/1.45 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere;margin:10px 0 0;max-height:220px;overflow:auto}
+.sample{margin:0 0 16px;padding:10px 12px;border-radius:12px;background:rgba(181,105,11,.1);border:1px solid rgba(181,105,11,.25);color:#7a4a0c;font-size:13px;line-height:1.45}
+.sample[hidden]{display:none}
+.dstats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:22px}
+.dstat{padding:12px;border-radius:14px;background:rgba(255,255,255,.5);border:1px solid rgba(255,255,255,.8)}
+.dstat span{display:block;font-size:12px;color:var(--muted)}
+.dstat b{display:block;font:600 22px/1.2 var(--mono);margin-top:4px}
+.dstat small{display:block;font-size:11.5px;color:var(--dim);margin-top:2px}
+@media (max-width:520px){.dstats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.dfilt{display:grid;grid-template-columns:minmax(0,1fr) 150px;gap:8px;margin-bottom:8px}
+.dfilt input{height:44px;padding:0 14px;border-radius:12px;font:16px var(--sans);color:var(--ink);background:rgba(255,255,255,.7);border:1px solid rgba(80,58,30,.18);min-width:0}
+.dfilt input:focus{outline:none;border-color:var(--amb);box-shadow:0 0 0 3px rgba(181,105,11,.15)}
+.dfilt select{height:44px!important;width:100%}
+.dcount{font-size:12.5px;color:var(--muted);margin:4px 2px 8px}
+.dlist{display:grid;gap:4px}
+.ditem{all:unset;box-sizing:border-box;cursor:pointer;display:grid;grid-template-columns:34px minmax(0,1fr) auto;align-items:center;gap:10px;padding:9px 10px;border-radius:12px;background:rgba(255,255,255,.42);border:1px solid rgba(255,255,255,.7)}
+.ditem:hover{background:rgba(255,255,255,.85)}
+.ditem:focus-visible{outline:2px solid var(--amb);outline-offset:1px}
+.ditem .av{width:34px;height:34px;font-size:13px}
+.ditem b{display:block;font-size:14px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ditem em{display:block;font-style:normal;font-size:12px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ditem .r{display:grid;justify-items:end;gap:3px;font-size:11.5px;color:var(--dim);white-space:nowrap}
+.ditem .tico{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font-size:15px;background:rgba(80,58,30,.08)}
+.ditem.open .tico{background:rgba(181,105,11,.16);color:#8a520a}
+.st{font:600 10px var(--mono);letter-spacing:.4px;padding:2px 6px;border-radius:5px}
+.st.open{background:rgba(181,105,11,.16);color:#8a520a}.st.resolved{background:rgba(47,122,79,.14);color:var(--up)}
+.dback{all:unset;cursor:pointer;font-weight:600;font-size:13.5px;color:var(--muted);padding:6px 2px;margin-bottom:10px;display:inline-block}
+.dback:hover{color:var(--ink)}.dback:focus-visible{outline:2px solid var(--amb)}
+.dhead{display:flex;align-items:center;gap:12px;margin-bottom:14px}
+.dhead .av{width:44px;height:44px;font-size:17px}
+.dhead h3{margin:0;font-size:17px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.dhead p{margin:2px 0 0;font-size:13px;color:var(--muted)}
+.dmsg{white-space:pre-wrap;font-size:14.5px;line-height:1.55;margin:0}
+.bars{display:flex;align-items:flex-end;gap:3px;height:90px}
+.bars i{flex:1;min-height:2px;border-radius:3px 3px 0 0;background:linear-gradient(180deg,#cf9236,#a85f07);opacity:.85}
+.bars i.z{background:rgba(80,58,30,.12)}
+.bax{display:flex;justify-content:space-between;font-size:11.5px;color:var(--dim);margin-top:6px}
+.tabs .cnt{display:inline-block;min-width:16px;padding:0 5px;margin-left:4px;border-radius:99px;background:#a85f07;color:#fff;font:600 10.5px/16px var(--mono);text-align:center}
+.tabs .cnt:empty{display:none}
+.pgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.pgrid .fld input{width:100%;height:46px;padding:0 14px;border-radius:12px;font:16px var(--sans);color:var(--ink);background:rgba(255,255,255,.7);border:1px solid rgba(80,58,30,.18)}
+.x{all:unset;cursor:pointer;width:36px;height:36px;display:grid;place-items:center;border-radius:10px;color:var(--muted);flex:none}
+.x:hover{background:rgba(80,58,30,.08);color:var(--ink)}
+.upc{position:relative;width:min(780px,100%);max-height:calc(100vh - 40px);overflow:auto;border-radius:26px;padding:30px}
+.upc .x{position:absolute;right:14px;top:14px}
+.upc .kick{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:13px}
+.upc h2{font-size:32px;line-height:1.08;letter-spacing:-.7px;margin:10px 40px 8px 0}
+.upc .lead{margin:0 0 20px;color:var(--muted);font-size:16px;max-width:60ch}
+.plans{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+@media (max-width:640px){.plans{grid-template-columns:1fr}.upc{padding:22px}.upc h2{font-size:26px}}
+.pc{border-radius:18px;padding:18px;background:rgba(255,255,255,.5);border:1px solid rgba(255,255,255,.85)}
+.pc.adv{background:linear-gradient(180deg,rgba(255,244,222,.92),rgba(255,251,243,.72));border-color:rgba(181,105,11,.4);box-shadow:0 16px 32px -20px rgba(181,105,11,.6)}
+.pc h3{margin:0;font-size:15px;display:flex;align-items:center;gap:8px}
+.pc .cur{margin-left:auto;font:600 11px var(--sans);color:var(--muted)}
+.pc .price{font:700 30px/1.1 var(--sans);letter-spacing:-.5px;margin:10px 0 2px}
+.pc .sale{display:flex;align-items:center;gap:8px;margin-top:10px;font-size:13px}
+.pc .sale s{color:var(--muted);font-weight:500}
+.pc .sale .off{padding:2px 8px;border-radius:999px;background:#2f7a4f;color:#fff;font:700 11px/1.5 var(--sans);letter-spacing:.3px;text-transform:uppercase}
+.pc .sale + .price{margin-top:4px}
+.pc .price small{font-size:14px;font-weight:500;color:var(--muted)}
+.pc .note{font-size:12px;color:var(--dim);min-height:16px}
+.pc ul{list-style:none;padding:0;margin:14px 0 0;display:grid;gap:8px;font-size:13.5px}
+.pc li{display:flex;gap:8px;align-items:baseline}
+.pc li::before{content:"✓";color:var(--up);font-weight:700}
+.soon{font:600 10px var(--mono);padding:1px 6px;border-radius:4px;background:rgba(181,105,11,.14);color:var(--amb);white-space:nowrap}
+.btns{display:flex;gap:10px;justify-content:flex-end;align-items:center;margin-top:20px;flex-wrap:wrap}
+.b1,.b2{all:unset;box-sizing:border-box;cursor:pointer;min-height:44px;display:inline-flex;align-items:center;justify-content:center;padding:0 18px;border-radius:12px;font-weight:600;font-size:14px;text-align:center}
+.b1{background:#221d17;color:#f6efe3}.b1:hover{background:#3a3128}
+.b1.gold{background:linear-gradient(135deg,#a85f07,#cf9236)}.b1.gold:hover{filter:brightness(1.07)}
+.b1.danger{background:var(--dn)}
+.b2{background:rgba(255,255,255,.6);border:1px solid rgba(80,58,30,.15)}.b2:hover{background:#fff}
+.b1[disabled],.b2[disabled]{opacity:.55;cursor:wait}
+.msg{font-size:13px;margin:10px 0 0;min-height:18px}
+.msg.ok{color:var(--up)}.msg.err{color:var(--dn)}
+.dwrap{position:fixed;inset:0;z-index:105}
+.dwrap[hidden]{display:none}
+.scrim{position:absolute;inset:0;background:rgba(242,234,220,.35);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.drawer{position:absolute;top:12px;right:12px;bottom:12px;width:min(580px,calc(100% - 24px));border-radius:24px;display:flex;flex-direction:column;overflow:hidden;animation:din .22s ease-out}
+@keyframes din{from{transform:translateX(30px);opacity:0}}
+@media (prefers-reduced-motion:reduce){.drawer{animation:none}}
+.dh{display:flex;align-items:center;gap:12px;padding:18px 16px 12px 18px}
+.dh .av{width:42px;height:42px;font-size:16px}
+.dh b{display:flex;align-items:center;gap:8px;font-size:16px}
+.dh .em{display:block;font-size:12.5px;color:var(--muted)}
+.dh .x{margin-left:auto}
+.tabs{display:flex;gap:4px;padding:0 14px 10px;border-bottom:1px solid var(--line2);overflow-x:auto}
+.tabs button{all:unset;cursor:pointer;padding:9px 12px;border-radius:10px;font-weight:600;font-size:13px;color:var(--muted);white-space:nowrap}
+.tabs button[aria-selected=true]{background:rgba(255,255,255,.85);color:var(--ink);box-shadow:0 1px 2px rgba(80,58,30,.12)}
+.tabs button:focus-visible{outline:2px solid var(--amb)}
+@media (max-width:520px){.tabs{display:grid;grid-template-columns:1fr 1fr;overflow:visible}.tabs button{text-align:center}}
+.dbody{flex:1;overflow:auto;padding:18px 18px 28px}
+.dsec{margin-bottom:24px}
+.dsec h4{margin:0 0 10px;font-size:13px;font-weight:600;color:var(--muted)}
+.box{padding:14px;border-radius:14px;background:rgba(255,255,255,.45);border:1px solid rgba(255,255,255,.75)}
+.kv2{display:grid;grid-template-columns:130px minmax(0,1fr);gap:8px 12px;font-size:14px;margin:0}
+.kv2 dt{color:var(--muted)}.kv2 dd{margin:0;font-weight:500;overflow-wrap:anywhere}
+.dbody .fld input,.dbody select,.dbody textarea{width:100%}
+select,textarea{font:16px var(--sans);color:var(--ink);background:rgba(255,255,255,.7);border:1px solid rgba(80,58,30,.18);border-radius:12px;padding:10px 12px}
+select{height:46px}
+textarea{min-height:130px;resize:vertical}
+select:focus,textarea:focus{outline:none;border-color:var(--amb);box-shadow:0 0 0 3px rgba(181,105,11,.15)}
+.pref{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid var(--line2);font-size:14px;flex-wrap:wrap}
+.pref:last-child{border-bottom:0}
+.pref select{width:auto!important;min-width:180px}
+.faqs details{border-bottom:1px solid var(--line2);padding:12px 2px}
+.faqs summary{cursor:pointer;font-weight:600;font-size:14.5px;list-style:none;display:flex;justify-content:space-between;gap:10px}
+.faqs summary::-webkit-details-marker{display:none}
+.faqs summary::after{content:"+";color:var(--dim);font-weight:500}
+.faqs details[open] summary::after{content:"−"}
+.faqs p{margin:8px 0 0;color:var(--muted);font-size:14px;line-height:1.55}
+.faqs .none{color:var(--dim);font-size:14px;padding:12px 2px}
+.status{display:flex;align-items:center;gap:10px;font-size:13.5px}
+.status .dot{width:9px;height:9px;border-radius:50%;background:var(--amb);flex:none}
+.toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:120;padding:10px 16px;border-radius:12px;background:#221d17;color:#f6efe3;font-size:13.5px;box-shadow:0 14px 30px -12px rgba(34,29,23,.6);max-width:calc(100% - 32px)}
+.toast[hidden]{display:none}
+.whobtn{all:unset;cursor:pointer;display:flex;align-items:center;gap:8px;min-width:0;flex:1;border-radius:8px}
+.whobtn:focus-visible{outline:2px solid var(--amb)}
+.whobtn .t{display:flex;flex-direction:column;min-width:0;line-height:1.25}
+.whobtn .t b{display:flex;gap:6px;align-items:center}
+.whobtn .t small{font-size:11.5px;color:var(--dim)}
+
+/* welcome */
+.ov{position:fixed;inset:0;z-index:100;display:grid;place-items:center;padding:20px;background:rgba(242,234,220,.45);
+  backdrop-filter:blur(14px) saturate(140%);-webkit-backdrop-filter:blur(14px) saturate(140%)}
+.ov[hidden]{display:none}
+.wel{width:min(940px,100%);max-height:calc(100vh - 40px);overflow:auto;border-radius:26px;padding:30px 30px 24px}
+.wel .kick{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:13px}
+.wel h2{font-size:34px;line-height:1.08;letter-spacing:-.8px;margin:10px 0 6px}
+.wel p.lead{margin:0 0 22px;color:var(--muted);font-size:16px;max-width:62ch}
+.steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+@media (max-width:760px){.steps{grid-template-columns:1fr}}
+.step{border-radius:18px;padding:14px;background:rgba(255,255,255,.45);border:1px solid rgba(255,255,255,.75)}
+.step b{display:block;margin:12px 0 4px;font-size:14.5px}
+.step span{font-size:13px;color:var(--muted);line-height:1.45}
+.demo{position:relative;height:120px;border-radius:12px;background:rgba(80,58,30,.06);overflow:hidden}
+.demo i{position:absolute;border-radius:6px;background:rgba(255,255,255,.85);box-shadow:0 1px 2px rgba(80,58,30,.15)}
+.demo i.hot{background:#221d17;box-shadow:0 10px 18px -8px rgba(34,29,23,.7)}
+.demo .cur{position:absolute;width:14px;height:14px;z-index:3}
+@keyframes mv1{0%,15%{left:8%;top:10%}45%,70%{left:52%;top:56%}100%{left:8%;top:10%}}
+@keyframes mv1b{0%,15%{left:52%;top:56%}45%,70%{left:8%;top:10%}100%{left:52%;top:56%}}
+@keyframes mv2{0%,10%{left:6%;top:14%;width:26%}45%,75%{left:42%;top:52%;width:52%}100%{left:6%;top:14%;width:26%}}
+@keyframes mv3a{0%,30%{left:8%;width:26%}55%,85%{left:8%;width:84%}100%{left:8%;width:26%}}
+@keyframes mv3b{0%,30%{left:37%;opacity:1}55%,85%{left:37%;opacity:0}100%{left:37%;opacity:1}}
+@keyframes mv3c{0%,30%{left:66%;opacity:1}55%,85%{left:66%;opacity:0}100%{left:66%;opacity:1}}
+.a1{animation:mv1 4.2s ease-in-out infinite}.a1b{animation:mv1b 4.2s ease-in-out infinite}
+.a2{animation:mv2 4.2s ease-in-out infinite}
+.a3a{animation:mv3a 4.2s ease-in-out infinite}.a3b{animation:mv3b 4.2s ease-in-out infinite}.a3c{animation:mv3c 4.2s ease-in-out infinite}
+@media (prefers-reduced-motion:reduce){.demo *{animation:none!important}}
+.wel .act{display:flex;align-items:center;gap:12px;margin-top:22px;flex-wrap:wrap}
+.wel .act .lbl{font-size:13px;color:var(--muted)}
+.wel .pp{all:unset;cursor:pointer;padding:9px 14px;border-radius:11px;font-weight:600;font-size:13.5px;background:rgba(255,255,255,.6);border:1px solid rgba(255,255,255,.85);box-shadow:0 1px 2px rgba(80,58,30,.12)}
+.wel .pp:hover{background:#fff}
+.wel .go{all:unset;cursor:pointer;margin-left:auto;padding:11px 20px;border-radius:12px;background:#221d17;color:#f6efe3;font-weight:600;min-height:22px}
+.wel .go:hover{background:#3a3128}
+
+@media (max-width:980px){
+  .app{grid-template-columns:1fr;padding:10px}
+  aside{position:fixed;z-index:70;left:10px;top:10px;bottom:10px;height:auto;width:290px;transform:translateX(-115%);transition:transform .25s}
+  aside.open{transform:none}
+  .xclose{display:grid;margin-left:auto}
+  .menu{display:grid;all:unset;cursor:pointer;width:40px;height:40px;place-items:center;border-radius:11px;background:transparent;color:var(--ink)}
+  .menu:hover{background:rgba(80,58,30,.08)}
+}
+@media (max-width:600px){ .wel{padding:20px} .wel h2{font-size:26px} }
+</style>
+</head>
+<body>
+<div class="login" id="login">
+  <div class="lcard glass">
+    <div class="brand">
+      <div class="logo"><svg width="17" height="17" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M2 12 L6 7 L9 9.5 L14 3"/></svg></div>
+      <div><b>optterm</b><small>positioning terminal</small></div>
+    </div>
+
+    <form id="lForm" data-view="signin" novalidate>
+      <h1>Sign in</h1>
+      <p class="sub">Sign in to see ES · SPX and NQ · NDX positioning.</p>
+      <div class="fld"><label for="lUser">Username</label>
+        <input type="text" id="lUser" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required></div>
+      <div class="fld"><div class="lab2"><label for="lPass">Password</label><button type="button" class="lnk" data-go="forgot">Forgot password?</button></div>
+        <div class="inp"><input type="password" id="lPass" name="password" autocomplete="current-password" required>
+        <button type="button" class="peek" data-peek="lPass" aria-label="Show password">Show</button></div>
+        <span class="caps" hidden>Caps Lock is on</span></div>
+      <label class="lrow"><input type="checkbox" id="lRemember"> Keep me signed in on this device</label>
+      <button class="lbtn" type="submit">Sign in</button>
+      <p class="lerr" role="alert"></p>
+      <p class="alt">New to optterm? <button type="button" class="lnk" data-go="create">Create a free account</button></p>
+    </form>
+
+    <form id="cForm" data-view="create" novalidate hidden>
+      <h1>Create a free account</h1>
+      <p class="sub">Free accounts get the full ES and NQ boards on data delayed about 15 minutes. No card needed.</p>
+      <div class="fld"><label for="cUser">Username</label>
+        <input type="text" id="cUser" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required>
+        <span class="help">3–32 letters, numbers, dots, dashes or underscores.</span></div>
+      <div class="fld"><label for="cEmail">Email</label>
+        <input type="email" id="cEmail" name="email" autocomplete="email" spellcheck="false" required>
+        <span class="help">Only used to reset your password.</span></div>
+      <div class="fld"><label for="cPass">Password</label>
+        <div class="inp"><input type="password" id="cPass" name="new-password" autocomplete="new-password" required>
+        <button type="button" class="peek" data-peek="cPass" aria-label="Show password">Show</button></div>
+        <div class="meterbar" aria-hidden="true"><i id="cMeter"></i></div>
+        <span class="help" id="cHint">At least 10 characters.</span>
+        <span class="caps" hidden>Caps Lock is on</span></div>
+      <div class="fld"><label for="cPass2">Confirm password</label>
+        <input type="password" id="cPass2" name="confirm-password" autocomplete="new-password" required></div>
+      <button class="lbtn" type="submit">Create free account</button>
+      <p class="lerr" role="alert"></p>
+      <p class="alt">Already have an account? <button type="button" class="lnk" data-go="signin">Sign in</button></p>
+    </form>
+
+    <form id="fForm" data-view="forgot" novalidate hidden>
+      <h1>Reset password</h1>
+      <p class="sub">Enter the email on your account and we'll send you a link to set a new password.</p>
+      <div class="fld"><label for="fEmail">Email</label>
+        <input type="email" id="fEmail" name="email" autocomplete="email" spellcheck="false" required></div>
+      <button class="lbtn" type="submit">Send reset link</button>
+      <p class="lerr" role="alert"></p>
+      <p class="alt"><button type="button" class="lnk" data-go="signin">← Back to sign in</button></p>
+    </form>
+
+    <div id="sentView" data-view="sent" hidden>
+      <div class="okmark" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 11.5l4 4 8-9"/></svg></div>
+      <h1>Check your email</h1>
+      <p class="sub" id="sentMsg"></p>
+      <button class="lbtn" type="button" data-go="signin">Back to sign in</button>
+      <p class="alt">No email after a few minutes? Check spam, or <button type="button" class="lnk" data-go="forgot">try again</button>.</p>
+    </div>
+
+    <form id="rForm" data-view="reset" novalidate hidden>
+      <h1>Set a new password</h1>
+      <p class="sub">Choose a new password for your account.</p>
+      <div class="fld"><label for="rPass">New password</label>
+        <div class="inp"><input type="password" id="rPass" name="new-password" autocomplete="new-password" required>
+        <button type="button" class="peek" data-peek="rPass" aria-label="Show password">Show</button></div>
+        <span class="help">At least 10 characters.</span></div>
+      <div class="fld"><label for="rPass2">Confirm new password</label>
+        <input type="password" id="rPass2" name="confirm-password" autocomplete="new-password" required></div>
+      <button class="lbtn" type="submit">Save password</button>
+      <p class="lerr" role="alert"></p>
+      <p class="alt"><button type="button" class="lnk" data-go="signin">← Back to sign in</button></p>
+    </form>
+
+    <p class="lok" id="lOk" role="status" hidden></p>
+    <div class="lnote" id="lNote" hidden>Preview mode: no optterm server is connected, so only demo data is available and no accounts or emails are created. Sign in with <b>demo</b> / <b>demo</b>.</div>
+    <p class="lfoot">Delayed Cboe data, for personal use. Not financial advice.</p>
+  </div>
+</div>
+
+<div class="app" id="app" hidden>
+  <aside class="glass" id="side" aria-label="Side menu">
+    <div class="brand">
+      <div class="logo"><svg width="17" height="17" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M2 12 L6 7 L9 9.5 L14 3"/></svg></div>
+      <div><b>optterm</b><small>positioning terminal</small></div>
+      <button class="xclose" id="sideClose" aria-label="Close menu"><svg width="16" height="16" viewBox="0 0 16 16" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 4l8 8M12 4l-8 8"/></svg></button>
+    </div>
+
+    <div class="sec">
+      <h3>Instrument</h3>
+      <div class="inst" id="inst"></div>
+    </div>
+
+    <div class="sec">
+      <h3>Data view</h3>
+      <div class="seg" id="modeSeg">
+        <button data-v="ind">Individual</button><button data-v="grp">Grouped</button>
+      </div>
+      <p class="hint" id="modeHint"></p>
+      <div id="libZone" style="margin-top:6px"><div id="lib"></div></div>
+      <p class="hint">Hover a widget to see what it shows. Drag it onto the board or click it to add; drag a panel back here to remove it.</p>
+    </div>
+
+    <div class="sec">
+      <h3>Prices</h3>
+      <div class="seg" id="pxSeg"><button data-v="fut">Futures</button><button data-v="idx">Index</button></div>
+    </div>
+
+    <div class="sec">
+      <h3>Preset layouts</h3>
+      <div class="presets" id="presets"></div>
+    </div>
+
+
+    <div class="foot">
+      <div class="who"><button class="whobtn" id="whoBtn"><span class="av" id="whoAv"></span><span class="t"><b><span id="whoName"></span><span class="plan" id="whoPlan"></span></b><small>Account, support &amp; FAQ</small></span></button><button class="btn" id="outBtn">Sign out</button></div>
+      <button class="btn" id="undoBtn" disabled>Undo</button>
+      <button class="btn" id="resetBtn">Reset layout</button>
+      <button class="btn" id="tourBtn">Show welcome</button>
+    </div>
+  </aside>
+
+  <main>
+    <section class="glass sechdr">
+      <button class="menu" id="menuBtn" aria-label="Open menu"><svg width="18" height="18" viewBox="0 0 18 18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 5h12M3 9h12M3 13h12"/></svg></button>
+      <div>
+        <div class="tick"><span class="tk" id="hTk"></span><span class="nm" id="hNm"></span></div>
+      </div>
+      <div class="quote" id="hQuote"></div>
+      <div class="hdr-r">
+        <span class="pill demopill" id="demoPill" hidden>Demo data</span>
+        <span class="pill warn">Cboe delayed ~15 min</span>
+        <span class="pill">Snapshot <b id="hAsof"></b></span>
+        <span class="pill">Next <b id="hNext"></b></span>
+        <button class="devbtn" id="devBtn" hidden aria-label="Open dev panel" title="Dev panel (Ctrl+Shift+D)">DEV</button>
+        <button class="acctbtn" id="acctBtn" aria-label="Account menu"><span class="av" id="hAv"></span><span id="hName"></span><span class="plan" id="hPlan"></span></button>
+      </div>
+    </section>
+
+    <div class="toolbar" id="toolbar"></div>
+
+    <div id="board" aria-label="Dashboard board"></div>
+
+    <footer class="glass">
+      <b style="color:var(--ink)">Not financial advice.</b> The read is a fixed-rule summary of positioning with hand-set weights; it was never fitted or backtested.
+      Net premium and drift are estimates inferred from volume changes between delayed snapshots, not tape. Data: Cboe delayed quotes (~15 min); Cboe's terms govern use and redistribution.
+      <details>
+        <summary>Connect your own data</summary>
+        <p>Sign-in uses <code>GET ./api/session</code>, <code>POST ./api/login</code> and <code>POST ./api/logout</code> with a session cookie; the server must refuse <code>./api/snapshot</code> without one. Without a server the page runs in preview mode on demo data. Serve snapshot JSON in this shape:</p>
+        <pre id="shape"></pre>
+      </details>
+    </footer>
+  </main>
+</div>
+
+<div class="ov" id="ov" hidden role="dialog" aria-modal="true" aria-labelledby="welTitle">
+  <div class="wel glass">
+    <div class="kick"><span class="code" id="welCode">ES</span><span id="welSub"></span></div>
+    <h2 id="welTitle">Build your board</h2>
+    <p class="lead">Every panel on this board can be moved. Arrange the data the way you trade it; your layout is saved in this browser.</p>
+    <div class="steps">
+      <div class="step">
+        <div class="demo" aria-hidden="true">
+          <i style="left:8%;top:10%;width:40%;height:36%" class="a1b"></i>
+          <i style="left:52%;top:10%;width:40%;height:36%"></i>
+          <i style="left:8%;top:56%;width:40%;height:36%"></i>
+          <i style="width:40%;height:36%" class="hot a1"></i>
+        </div>
+        <b>Drag to arrange</b>
+        <span>Grab any panel by its header and drop it where you want it. The others make room.</span>
+      </div>
+      <div class="step">
+        <div class="demo" aria-hidden="true">
+          <i style="left:6%;top:14%;width:26%;height:14%;opacity:.6"></i>
+          <i style="left:6%;top:34%;width:26%;height:14%;opacity:.6"></i>
+          <i style="left:6%;top:54%;width:26%;height:14%;opacity:.6"></i>
+          <i style="left:42%;top:10%;width:52%;height:36%"></i>
+          <i style="height:36%" class="hot a2"></i>
+        </div>
+        <b>Add and remove</b>
+        <span>Pull widgets in from the side menu. Drag a panel back to the menu to remove it.</span>
+      </div>
+      <div class="step">
+        <div class="demo" aria-hidden="true">
+          <i style="top:30%;height:40%;background:rgba(22,119,74,.55)" class="a3a"></i>
+          <i style="top:30%;width:26%;height:40%;background:rgba(178,57,44,.5)" class="a3b"></i>
+          <i style="top:30%;width:26%;height:40%;background:rgba(42,91,152,.5)" class="a3c"></i>
+        </div>
+        <b>Individual or grouped</b>
+        <span>Show each data set on its own, or grouped: call premium, put premium and net drift become one Flow panel.</span>
+      </div>
+    </div>
+    <div class="act">
+      <span class="lbl">Start from a preset:</span>
+      <span id="welPresets" style="display:flex;gap:8px;flex-wrap:wrap"></span>
+      <button class="go" id="welGo">Start building</button>
+    </div>
+  </div>
+</div>
+
+<div class="ov" id="up" hidden role="dialog" aria-modal="true" aria-labelledby="upTitle">
+  <div class="upc glass">
+    <button class="x" data-close-up aria-label="Close">✕</button>
+    <div class="kick"><span class="plan">FREE</span><span>Your free account is ready</span></div>
+    <h2 id="upTitle">Get live data the day it launches with Advanced</h2>
+    <p class="lead">Your free account has the full board on Cboe data delayed about 15 minutes. Advanced is the plan that will carry live data instead of delayed.</p>
+    <div class="plans" id="upPlans"></div>
+    <div class="btns">
+      <button class="b2" data-close-up>Continue with Free</button>
+      <button class="b1 gold" data-upgrade>Upgrade to Advanced</button>
+    </div>
+    <p class="msg" role="status" data-msg></p>
+    <p class="fine">Live data isn't available yet. Checkout opens on a secure payment page; optterm never sees your card details. You can change plans later in Account → Advanced access.</p>
+  </div>
+</div>
+
+<div class="dwrap" id="acct" hidden>
+  <div class="scrim" data-close-acct></div>
+  <div class="drawer glass" role="dialog" aria-modal="true" aria-labelledby="aName">
+    <div class="dh">
+      <span class="av" id="aAv"></span>
+      <div style="min-width:0"><b><span id="aName"></span><span class="plan" id="aPlan"></span></b><span class="em" id="aEmail"></span></div>
+      <button class="x" data-close-acct aria-label="Close account menu">✕</button>
+    </div>
+    <div class="tabs" role="tablist" aria-label="Account menu">
+      <button role="tab" data-tab="account" aria-selected="true">Account &amp; settings</button>
+      <button role="tab" data-tab="advanced" aria-selected="false">Advanced access</button>
+      <button role="tab" data-tab="support" aria-selected="false">Support</button>
+      <button role="tab" data-tab="faq" aria-selected="false">FAQ</button>
+    </div>
+    <div class="dbody">
+      <section data-panel="account" role="tabpanel">
+        <div class="dsec"><h4>Account info</h4>
+          <div class="box"><dl class="kv2" id="aInfo"></dl></div></div>
+
+        <div class="dsec"><h4>Email</h4>
+          <form class="box" id="emForm" novalidate>
+            <div class="fld"><label for="emNew">Email address</label><input type="email" id="emNew" name="email" autocomplete="email" spellcheck="false"></div>
+            <div class="btns" style="margin-top:0"><button class="b1" type="submit">Save email</button></div>
+            <p class="msg" role="status" data-msg></p>
+          </form></div>
+
+        <div class="dsec"><h4>Password</h4>
+          <form class="box" id="pwForm" novalidate>
+            <div class="fld"><label for="pwCur">Current password</label><input type="password" id="pwCur" name="current-password" autocomplete="current-password"></div>
+            <div class="fld"><label for="pwNew">New password</label><input type="password" id="pwNew" name="new-password" autocomplete="new-password"><span class="help">At least 10 characters.</span></div>
+            <div class="fld"><label for="pwNew2">Confirm new password</label><input type="password" id="pwNew2" name="confirm-password" autocomplete="new-password"></div>
+            <div class="btns" style="margin-top:0"><button class="b1" type="submit">Change password</button></div>
+            <p class="msg" role="status" data-msg></p>
+          </form></div>
+
+        <div class="dsec"><h4>Preferences <span style="font-weight:400;color:var(--dim)">· saved in this browser</span></h4>
+          <div class="box">
+            <div class="pref"><label for="prefOpen">Open on</label><select id="prefOpen"><option value="last">Last instrument used</option><option value="ES">ES · SPX</option><option value="NQ">NQ · NDX</option></select></div>
+            <div class="pref"><label for="prefPx">Show prices as</label><select id="prefPx"><option value="fut">Futures</option><option value="idx">Index</option></select></div>
+            <div class="pref"><span>Welcome tips</span><button class="b2" type="button" id="prefTips">Show again</button></div>
+            <div class="pref"><span>Board layout</span><button class="b2" type="button" id="prefLayout">Reset to default</button></div>
+          </div></div>
+
+        <div class="dsec"><h4>Sign out &amp; delete</h4>
+          <div class="box">
+            <div class="btns" style="margin-top:0;justify-content:flex-start"><button class="b2" type="button" id="aOut">Sign out</button><button class="b2" type="button" id="delOpen" style="color:var(--dn)">Delete account…</button></div>
+            <form id="delForm" hidden novalidate style="margin-top:14px">
+              <p style="margin:0 0 10px;font-size:14px">This permanently deletes your account and its settings. Type your username <b id="delName"></b> to confirm.</p>
+              <div class="fld"><label for="delConfirm">Username</label><input type="text" id="delConfirm" name="confirm-username" autocomplete="off" autocapitalize="none" spellcheck="false"></div>
+              <div class="btns" style="margin-top:0;justify-content:flex-start"><button class="b1 danger" type="submit">Delete my account</button><button class="b2" type="button" id="delCancel">Cancel</button></div>
+              <p class="msg" role="status" data-msg></p>
+            </form>
+          </div></div>
+      </section>
+
+      <section data-panel="advanced" role="tabpanel" hidden>
+        <div class="dsec"><div class="box status" id="advStatus"></div></div>
+        <div class="plans" id="advPlans"></div>
+        <div class="btns" id="advBtns"></div>
+        <p class="msg" role="status" data-msg id="advMsg"></p>
+        <p class="fine" style="margin-top:12px">Live data isn't available yet. Checkout and billing open on a secure payment page; optterm never sees your card details.</p>
+      </section>
+
+      <section data-panel="support" role="tabpanel" hidden>
+        <div class="dsec"><h4>Data status</h4><div class="box status" id="supStatus"></div></div>
+        <div class="dsec"><h4>Contact support</h4>
+          <form class="box" id="supForm" novalidate>
+            <div class="fld"><label for="supTopic">Topic</label>
+              <select id="supTopic" name="topic"><option>Data looks wrong</option><option>Account or sign-in</option><option>Advanced access or billing</option><option>Feature request</option><option>Something else</option></select></div>
+            <div class="fld"><label for="supMsg">Message</label><textarea id="supMsg" name="message" placeholder="What happened, and what did you expect?"></textarea></div>
+            <label class="lrow" style="margin:0 0 4px"><input type="checkbox" id="supDiag" checked> Include technical details</label>
+            <p class="help" style="margin:0 0 12px">Browser, screen size, instrument, data view and snapshot time. Never your password.</p>
+            <div class="btns" style="margin-top:0"><button class="b2" type="button" data-tabgo="faq">Check the FAQ</button><button class="b1" type="submit">Send message</button></div>
+            <p class="msg" role="status" data-msg></p>
+          </form>
+          <p class="help" id="supReply" style="margin-top:8px"></p></div>
+      </section>
+
+      <section data-panel="faq" role="tabpanel" hidden>
+        <div class="fld"><label for="faqQ">Search the FAQ</label><input type="text" id="faqQ" name="faq-search" placeholder="e.g. delayed, gamma flip, cancel" autocomplete="off"></div>
+        <div class="faqs" id="faqList"></div>
+        <p class="help" style="margin-top:14px">Didn't find it? <button class="lnk" type="button" data-tabgo="support">Contact support</button></p>
+      </section>
+    </div>
+  </div>
+</div>
+
+<div class="dwrap" id="dev" hidden>
+  <div class="scrim" data-close-dev></div>
+  <div class="drawer glass" role="dialog" aria-modal="true" aria-labelledby="devTitle">
+    <div class="dh">
+      <span class="av" aria-hidden="true">&lt;/&gt;</span>
+      <div style="min-width:0"><b id="devTitle">Dev panel <span class="plan own">OWNER</span></b><span class="em">Only the owner account sees this. Ctrl+Shift+D opens it.</span></div>
+      <button class="x" data-close-dev aria-label="Close dev panel">✕</button>
+    </div>
+    <div class="tabs" role="tablist" aria-label="Dev panel" id="dTabs">
+      <button role="tab" data-dtab="overview" aria-selected="true">Overview</button>
+      <button role="tab" data-dtab="users" aria-selected="false">Users</button>
+      <button role="tab" data-dtab="support" aria-selected="false">Support<span class="cnt" id="dSupCnt"></span></button>
+      <button role="tab" data-dtab="tools" aria-selected="false">Tools</button>
+    </div>
+    <div class="dbody">
+      <section data-dpanel="overview" role="tabpanel">
+        <p class="sample" data-sample hidden>Sample data. Preview mode has no server, so these users and messages are made up to show the layout. Connect your server to see real accounts.</p>
+        <p class="msg err" role="status" data-adminerr></p>
+        <div class="dstats" id="dTiles"></div>
+        <div class="dsec"><h4>Sign-ups, last 30 days</h4><div class="box" id="dSignups"></div></div>
+        <div class="dsec"><h4>Newest accounts</h4><div class="dlist" id="dNewest"></div></div>
+        <div class="dsec"><h4>Open support messages</h4><div class="dlist" id="dOpenSup"></div></div>
+        <div class="drow"><button class="b2" type="button" data-reload>Reload</button></div>
+      </section>
+
+      <section data-dpanel="users" role="tabpanel" hidden>
+        <p class="sample" data-sample hidden>Sample data. Preview mode has no server, so these accounts are made up.</p>
+        <p class="msg err" role="status" data-adminerr></p>
+        <div id="dUserList">
+          <div class="dfilt"><input type="search" id="dUQ" placeholder="Search name or email" aria-label="Search users" autocomplete="off" spellcheck="false">
+            <select id="dUPlan" aria-label="Filter by plan"><option value="">All plans</option><option value="free">Free</option><option value="advanced">Advanced</option><option value="owner">Owner</option></select></div>
+          <p class="dcount" id="dUCount"></p>
+          <div class="dlist" id="dUsers"></div>
+        </div>
+        <div id="dUserOne" hidden></div>
+      </section>
+
+      <section data-dpanel="support" role="tabpanel" hidden>
+        <p class="sample" data-sample hidden>Sample data. Preview mode has no server, so these messages are made up.</p>
+        <p class="msg err" role="status" data-adminerr></p>
+        <div id="dTicketList">
+          <div class="dfilt"><input type="search" id="dTQ" placeholder="Search messages, users, topics" aria-label="Search support messages" autocomplete="off" spellcheck="false">
+            <select id="dTS" aria-label="Filter by status"><option value="open">Open</option><option value="resolved">Resolved</option><option value="">All</option></select></div>
+          <p class="dcount" id="dTCount"></p>
+          <div class="dlist" id="dTickets"></div>
+        </div>
+        <div id="dTicketOne" hidden></div>
+      </section>
+
+      <section data-dpanel="tools" role="tabpanel" hidden>
+      <div class="dsec"><h4>Session</h4><div class="box"><dl class="kv2" id="dSess"></dl></div></div>
+
+      <div class="dsec"><h4>View the app as</h4>
+        <div class="box"><div class="vseg" id="dView" role="group" aria-label="View the app as">
+          <button data-as="owner" aria-pressed="true">Owner</button><button data-as="advanced" aria-pressed="false">Advanced</button><button data-as="free" aria-pressed="false">Free</button></div>
+          <p class="dnote">Shows the badges, plan cards and Advanced tab the way that kind of customer sees them. Only this tab changes; your account stays the owner.</p></div></div>
+
+      <div class="dsec"><h4>Screens &amp; first-run</h4>
+        <div class="box"><div class="drow">
+          <button class="b2" type="button" id="dShowUp">Show upgrade offer</button>
+          <button class="b2" type="button" id="dShowWel">Show welcome</button>
+          <button class="b2" type="button" id="dResetFlags">Reset first-run flags</button></div>
+          <p class="msg" role="status" data-msg></p></div></div>
+
+      <div class="dsec"><h4>Data</h4>
+        <div class="box"><dl class="kv2" id="dData"></dl>
+          <div class="drow" style="margin-top:12px"><button class="b2" type="button" id="dRefresh">Refresh now</button><button class="b2" type="button" id="dCopy">Copy current snapshot JSON</button></div>
+          <p class="msg" role="status" data-msg></p></div></div>
+
+      <div class="dsec"><h4>Try a price</h4>
+        <form class="box" id="dPrice" novalidate>
+          <div class="pgrid"><div class="fld"><label for="dPNow">Price ($ / month)</label><input type="text" inputmode="decimal" id="dPNow"></div>
+          <div class="fld"><label for="dPWas">Was ($, blank = no sale)</label><input type="text" inputmode="decimal" id="dPWas"></div></div>
+          <div class="drow"><button class="b1" type="submit">Preview in this tab</button><button class="b2" type="button" id="dPReset">Back to the code's price</button></div>
+          <p class="msg" role="status" data-msg></p>
+          <p class="dnote">Nothing is saved and customers see no change. To change the real price, edit <code>PLANS</code> in the code and set the same amount in your payment provider.</p></form></div>
+
+      <div class="dsec"><h4>Requests this session <span style="font-weight:400;color:var(--dim)">· newest first</span></h4>
+        <div class="box"><table class="dlog"><thead><tr><th>Time</th><th>Method</th><th>Path</th><th>Status</th><th>ms</th></tr></thead><tbody id="dLog"></tbody></table>
+          <div class="drow" style="margin-top:10px"><button class="b2" type="button" id="dLogClear">Clear</button></div></div></div>
+
+      <div class="dsec"><h4>Saved in this browser</h4>
+        <div class="box"><ul class="dkeys" id="dKeys"></ul>
+          <div class="drow" style="margin-top:10px"><button class="b2" type="button" id="dKeysClear">Clear layouts, flags &amp; preferences</button></div>
+          <p class="msg" role="status" data-msg></p></div></div>
+
+      <div class="dsec"><h4>New owner password</h4>
+        <form class="box" id="dHash" novalidate>
+          <div class="fld"><label for="dHPass">New password</label><input type="password" id="dHPass" autocomplete="new-password"><span class="help">At least 14 characters.</span></div>
+          <div class="fld"><label for="dHPass2">Confirm</label><input type="password" id="dHPass2" autocomplete="new-password"></div>
+          <div class="drow"><button class="b1" type="submit">Make hash</button></div>
+          <p class="msg" role="status" data-msg></p>
+          <textarea class="dout" id="dHOut" readonly hidden aria-label="Line to paste into the code"></textarea>
+          <p class="dnote">For preview mode only: paste the line over <code>const OWNER</code> in the code. Only a salted hash goes in the page, never the password. With a server, the server checks the owner's password instead.</p></form></div>
+      </section>
+    </div>
+  </div>
+</div>
+<div class="toast" id="toast" role="status" hidden></div>
+<div class="tip" id="tip"></div>
+
+<script>
+{
+/* ───────────── storage ───────────── */
+const store = {
+  get(k, d){ try{ const v = localStorage.getItem("optterm." + k); return v == null ? d : JSON.parse(v); }catch{ return d; } },
+  set(k, v){ try{ localStorage.setItem("optterm." + k, JSON.stringify(v)); }catch{} }
+};
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+/* ───────────── instruments + demo data ───────────── */
+const INSTR = {
+  ES:{ fut:"ESH7", name:"E-mini S&P 500 · Mar 27", idx:"SPX", spot:6052.25, prev:6031.50, basis:18.75, step:5,
+       cw:6100, pw:5950, mg:6050, iv:.138, rr:-.046, scale:1.1e9, pb:.62, oi:42000, flowK:42 },
+  NQ:{ fut:"NQH7", name:"E-mini Nasdaq-100 · Mar 27", idx:"NDX", spot:21486.50, prev:21540.25, basis:74.00, step:25,
+       cw:21750, pw:21000, mg:21500, iv:.187, rr:-.038, scale:.42e9, pb:1.25, oi:9800, flowK:18 },
+};
+function rng(seed){ let s = seed; return () => (s = s * 16807 % 2147483647) / 2147483647; }
+const gs = (x, c, s) => Math.exp(-((x - c) ** 2) / (2 * s * s));
+
+function makeDemo(sym){
+  const I = INSTR[sym], R = rng(sym === "ES" ? 4242 : 9191), st = I.step, w = st * 8;
+  const base = Math.round(I.spot / st) * st, strikes = [];
+  for (let i = -30; i <= 30; i++){
+    const k = base + i * st;
+    const call = I.scale * (0.95*gs(k,I.cw,st*1.3) + 0.55*gs(k,I.mg,st*1.1) + 0.32*gs(k,I.spot+w,w*1.6) + 0.04*R());
+    const put = -I.scale * I.pb * (1.05*gs(k,I.pw,st*1.4) + 0.22*gs(k,I.mg,st*1.1) + 0.45*gs(k,I.spot-w*1.5,w*1.8) + 0.04*R());
+    const coi = Math.round(I.oi * (0.9*gs(k,I.cw+2*st,st*2) + 0.35*gs(k,base,st*12) + 0.08*R()));
+    const poi = Math.round(I.oi * (1.0*gs(k,I.pw-2*st,st*2) + 0.35*gs(k,base,st*12) + 0.08*R()));
+    strikes.push({ k, call, put, net: call + put, coi, poi });
+  }
+  let flip = I.spot - w;
+  for (let i = strikes.length - 1; i > 0; i--){
+    const a = strikes[i-1], b = strikes[i];
+    if (b.k > I.spot) continue;
+    if (a.net < 0 && b.net >= 0){ flip = a.k + (-a.net) / (b.net - a.net) * (b.k - a.k); break; }
+  }
+  flip = Math.round(flip * 4) / 4;
+  const by = f => strikes.reduce((a, b) => f(b) > f(a) ? b : a);
+  const net = strikes.reduce((a, s) => a + s.net, 0), gross = strikes.reduce((a, s) => a + Math.abs(s.call) + Math.abs(s.put), 0);
+
+  const tenors = [["0D",0,1.05],["1D",1,1.0],["1W",5,.97],["2W",10,.985],["1M",21,1.01],["3M",63,1.05]];
+  const term = tenors.map(([e, d, m]) => {
+    const iv = I.iv * m, t = Math.max(d, .62) / 252, em = I.spot * iv * Math.sqrt(t);
+    return { tenor:e, dte:d, iv, chg:(R() - .55) * .006, em };
+  });
+  const em0 = term[0].em;
+  const T = [], call = [], put = [], rrs = [];
+  let c = 0, p = 0, rr = I.rr - .004;
+  for (let i = 0; i <= 21; i++){
+    const m = 570 + i * 15;
+    T.push(`${String(Math.floor(m/60)).padStart(2,"0")}:${String(m%60).padStart(2,"0")}`);
+    c += (R() - .38) * I.flowK; p += (R() - .52) * I.flowK * .86; rr += (R() - .47) * .0012;
+    call.push(+c.toFixed(1)); put.push(+p.toFixed(1)); rrs.push(+(rr*100).toFixed(2));
+  }
+  const drift = call.map((v, i) => +(v - put[i]).toFixed(1));
+  const spot = I.spot;
+  const comps = [
+    { name:"Gamma regime",  value: net > 0 ? .7 : -.7, weight:.25, note: net > 0 ? "Long gamma: dealers dampen moves" : "Short gamma: dealers amplify moves" },
+    { name:"Spot vs flip",  value: spot > flip ? .55 : -.55, weight:.20, note: spot > flip ? "Spot above gamma flip" : "Spot below gamma flip" },
+    { name:"Net drift",     value: drift.at(-1) > 0 ? .6 : -.6, weight:.25, note:"Call vs put premium, session" },
+    { name:"25Δ skew",      value: rrs.at(-1) < 0 ? -.35 : .35, weight:.15, note:"Puts priced over calls" },
+    { name:"Wall distance", value: (by(s=>s.call).k - spot) > (spot - by(s=>-s.put).k) ? .2 : -.2, weight:.15, note:"Room to call wall vs put wall" },
+  ];
+  const score = comps.reduce((a, x) => a + x.value * x.weight, 0);
+  return {
+    demo:true, symbol:sym, fut:I.fut, name:I.name, index:I.idx,
+    asof:"14:45 ET", interval_s:900,
+    spot, prev:I.prev, basis:I.basis,
+    gex:{ net, net_prev: net * .94, gross, flip, call_wall:by(s=>s.call).k, put_wall:by(s=>-s.put).k, max_gamma:I.mg, by_strike:strikes },
+    oi:{ call_wall:by(s=>s.coi).k, call_oi:by(s=>s.coi).coi, put_wall:by(s=>s.poi).k, put_oi:by(s=>s.poi).poi },
+    iv:{ atm: term[0].iv, atm_chg: term[0].chg, term, em_day: em0,
+         walls:{ m2: spot - 2*em0, m1: spot - em0, p1: spot + em0, p2: spot + 2*em0 },
+         rr25: rrs.at(-1), rr25_chg: rrs.at(-1) - rrs.at(-2), put25: term[0].iv*100 + 3.1, call25: term[0].iv*100 - 1.5, rr_series: rrs },
+    flow:{ t:T, call, put, drift },
+    read:{ score, side: score >= 0 ? "bullish" : "bearish", confidence: Math.min(1, Math.abs(score)/.6), components: comps },
+  };
+}
+
+async function load(sym){
+  if (!AUTH.server) return makeDemo(sym);
+  try{
+    const q = new URLSearchParams({ symbol: sym });
+    const key = new URLSearchParams(location.search).get("key"); if (key) q.set("key", key);
+    const r = await fetch(`./api/snapshot?${q}`, { cache:"no-store", credentials:"same-origin" });
+    if (r.status === 401){ signOut("Your session ended. Sign in again."); throw 0; }
+    if (!r.ok) throw 0;
+    const j = await r.json(); if (!j || !j.gex) throw 0; return j;
+  }catch{ return makeDemo(sym); }
+}
+
+/* ───────────── state ───────────── */
+const S = {
+  sym: store.get("sym", "ES"), mode: store.get("mode", "grp"), px: store.get("px", "fut"),
+  preset: store.get("preset", "overview"), layouts: store.get("layouts", null), snaps:{}, hist:[]
+};
+
+/* ───────────── formatting ───────────── */
+const snap = () => S.snaps[S.sym];
+const adj = v => S.px === "idx" ? v - snap().basis : v;
+const nf2 = v => v.toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2});
+const fp = v => nf2(adj(v));
+const fk = v => adj(v).toLocaleString("en-US",{maximumFractionDigits:2});
+const sg = v => v > 0 ? "+" : v < 0 ? "−" : "";
+const fd = (v, d=2) => sg(v) + Math.abs(v).toFixed(d);
+const fpc = (v, d=2) => sg(v) + Math.abs(v*100).toFixed(d) + "%";
+const fUsd = (v, sign=true) => { const a = Math.abs(v), s = sign ? sg(v) : (v < 0 ? "−" : "");
+  return a >= 1e9 ? `${s}$${(a/1e9).toFixed(2)}B` : a >= 1e6 ? `${s}$${(a/1e6).toFixed(1)}M` : `${s}$${a.toFixed(0)}`; };
+const fM = (v, sign=true) => `${sign ? sg(v) : (v<0?"−":"")}$${Math.abs(v).toFixed(1)}M`;
+const cls = v => v > 0 ? "up" : v < 0 ? "dn" : "";
+const fInt = v => Math.round(v).toLocaleString("en-US");
+
+/* ───────────── tooltip ───────────── */
+const tip = $("tip");
+function showTip(html, e){ tip.innerHTML = html; tip.style.opacity = 1;
+  const x = Math.min(e.clientX + 14, innerWidth - tip.offsetWidth - 8), y = Math.min(e.clientY + 14, innerHeight - tip.offsetHeight - 8);
+  tip.style.left = x + "px"; tip.style.top = y + "px"; }
+function hideTip(){ tip.style.opacity = 0; }
+
+/* ───────────── charts ───────────── */
+const NPTS = 27; // 09:30 → 16:00 in 15-min steps
+function lineChart(box, t, series, { h = 170, axis = true, fmt = v => fM(v), zero = true } = {}){
+  const W = box.clientWidth || 300, m = axis ? { t:8, r:62, b:20, l:2 } : { t:4, r:4, b:4, l:2 };
+  const iw = W - m.l - m.r, ih = h - m.t - m.b, all = series.flatMap(s => s.v);
+  let lo = Math.min(zero ? 0 : Infinity, ...all), hi = Math.max(zero ? 0 : -Infinity, ...all);
+  const p = (hi - lo) * .1 || 1; lo -= p; hi += p;
+  const n = axis ? NPTS : t.length;
+  const x = i => m.l + i / (n - 1) * iw, y = v => m.t + (1 - (v - lo) / (hi - lo)) * ih;
+  let o = `<svg height="${h}" viewBox="0 0 ${W} ${h}">`;
+  if (axis){
+    for (let i = 0; i <= 4; i++){ const v = lo + (hi - lo) * i / 4;
+      o += `<line x1="${m.l}" x2="${m.l+iw}" y1="${y(v)}" y2="${y(v)}" stroke="rgba(80,58,30,.12)" stroke-dasharray="2 3"/>`;
+      o += `<text x="${m.l+iw+6}" y="${y(v)+3.5}">${esc(fmt(v))}</text>`; }
+    ["10:00","11:00","12:00","13:00","14:00","15:00"].forEach(l => { const [hh, mm] = l.split(":").map(Number), i = (hh*60 + mm - 570) / 15;
+      o += `<line x1="${x(i)}" x2="${x(i)}" y1="${m.t}" y2="${m.t+ih}" stroke="rgba(80,58,30,.06)"/><text x="${x(i)}" y="${h-5}" text-anchor="middle">${l}</text>`; });
+    o += `<line x1="${x(t.length-1)}" x2="${x(t.length-1)}" y1="${m.t}" y2="${m.t+ih}" stroke="rgba(80,58,30,.25)" stroke-dasharray="3 3"/>`;
+  }
+  if (zero && lo < 0 && hi > 0) o += `<line x1="${m.l}" x2="${m.l+iw}" y1="${y(0)}" y2="${y(0)}" stroke="rgba(34,29,23,.35)"/>`;
+  const tags = [];
+  series.forEach(s => {
+    const d = s.v.map((v, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join("");
+    if (s.area){ const id = "g" + Math.random().toString(36).slice(2, 8), b = y(Math.max(lo, Math.min(hi, 0)));
+      o += `<defs><linearGradient id="${id}" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="${s.c}" stop-opacity=".22"/><stop offset="1" stop-color="${s.c}" stop-opacity=".02"/></linearGradient></defs>`;
+      o += `<path d="${d}L${x(s.v.length-1)},${b}L${x(0)},${b}Z" fill="url(#${id})"/>`; }
+    o += `<path d="${d}" fill="none" stroke="${s.c}" stroke-width="${s.w || 1.7}" stroke-linejoin="round"/>`;
+    const li = s.v.length - 1; tags.push({ y: y(s.v[li]), v: s.v[li], c: s.c });
+    o += `<circle cx="${x(li)}" cy="${y(s.v[li])}" r="2.8" fill="${s.c}"/>`;
+  });
+  if (axis){ // last-value tags on the right axis, pushed apart
+    tags.sort((a, b) => a.y - b.y); for (let i = 1; i < tags.length; i++) if (tags[i].y - tags[i-1].y < 16) tags[i].y = tags[i-1].y + 16;
+    tags.forEach(g => { o += `<rect x="${m.l+iw+2}" y="${g.y-8}" width="${m.r-2}" height="16" rx="3" fill="${g.c}"/><text x="${m.l+iw+6}" y="${g.y+3.5}" style="fill:#fff;font-weight:600">${esc(fmt(g.v))}</text>`; });
+    o += `<line class="xh" y1="${m.t}" y2="${m.t+ih}" stroke="rgba(34,29,23,.45)" opacity="0"/><rect class="hit" x="${m.l}" y="${m.t}" width="${iw}" height="${ih}" fill="transparent"/>`;
+  }
+  box.innerHTML = o + "</svg>";
+  if (axis){
+    const hit = box.querySelector(".hit"), xh = box.querySelector(".xh");
+    hit.onpointermove = e => { const r = hit.getBoundingClientRect();
+      const i = Math.max(0, Math.min(t.length - 1, Math.round((e.clientX - r.left) / r.width * (n - 1))));
+      xh.setAttribute("x1", x(i)); xh.setAttribute("x2", x(i)); xh.setAttribute("opacity", 1);
+      showTip(`<div class="h">${esc(t[i])} ET</div>` + series.map(s => `<div><span class="sw" style="background:${s.c}"></span>${esc(s.n)} <b style="float:right;margin-left:16px">${esc(fmt(s.v[i]))}</b></div>`).join(""), e); };
+    hit.onpointerleave = () => { hideTip(); xh.setAttribute("opacity", 0); };
+  }
+}
+
+function gexChart(box, s, h = 230){
+  const W = box.clientWidth || 400, m = { t:16, r:62, b:20, l:2 }, iw = W - m.l - m.r, ih = h - m.t - m.b;
+  const d = s.gex.by_strike, n = d.length, mx = Math.max(...d.map(r => Math.max(r.call, -r.put))) * 1.12;
+  const k0 = d[0].k, k1 = d.at(-1).k, x = k => m.l + (k - k0) / (k1 - k0) * iw, y = v => m.t + ih/2 - v / mx * ih/2;
+  const bw = Math.max(1.5, iw / n * .62);
+  let o = `<svg height="${h}" viewBox="0 0 ${W} ${h}">`;
+  for (const f of [-1, -.5, 0, .5, 1]){ const v = f * mx / 1.12;
+    o += `<line x1="${m.l}" x2="${m.l+iw}" y1="${y(v)}" y2="${y(v)}" stroke="rgba(80,58,30,${f ? .1 : .35})" ${f ? 'stroke-dasharray="2 3"' : ""}/><text x="${m.l+iw+6}" y="${y(v)+3.5}">${esc(fUsd(v, false))}</text>`; }
+  o += `<rect x="${m.l}" y="${m.t}" width="${Math.max(0, x(s.gex.flip) - m.l)}" height="${ih}" fill="rgba(178,57,44,.04)"/>`;
+  d.forEach((r, i) => {
+    o += `<rect x="${x(r.k)-bw/2}" y="${y(r.call)}" width="${bw}" height="${Math.max(.5, y(0)-y(r.call))}" fill="#16774a" fill-opacity=".55"/>`;
+    o += `<rect x="${x(r.k)-bw/2}" y="${y(0)}" width="${bw}" height="${Math.max(.5, y(r.put)-y(0))}" fill="#b2392c" fill-opacity=".5"/>`;
+  });
+  o += `<path d="${d.map((r, i) => `${i ? "L" : "M"}${x(r.k).toFixed(1)},${y(r.net).toFixed(1)}`).join("")}" fill="none" stroke="#221d17" stroke-width="1.5"/>`;
+  const left = s.gex.flip < s.spot;
+  const mark = (k, c, l, dash, dy, end) => `<line x1="${x(k)}" x2="${x(k)}" y1="${m.t-4}" y2="${m.t+ih}" stroke="${c}" stroke-width="1.3" ${dash ? 'stroke-dasharray="4 3"' : ""}/>
+    <text x="${x(k) + (end ? -4 : 4)}" y="${m.t+dy}" text-anchor="${end ? "end" : "start"}" style="fill:${c};font-weight:600">${l} ${esc(fp(k))}</text>`;
+  o += mark(s.gex.flip, "#b5690b", "FLIP", true, 4, left) + mark(s.spot, "#221d17", "SPOT", false, 4, !left);
+  const every = Math.ceil(n / Math.max(4, Math.floor(iw / 70)));
+  d.forEach((r, i) => { if (i % every === 0) o += `<text x="${x(r.k)}" y="${h-5}" text-anchor="middle">${esc(fk(r.k))}</text>`; });
+  o += `<line class="xh" y1="${m.t}" y2="${m.t+ih}" stroke="rgba(34,29,23,.4)" opacity="0"/><rect class="hit" x="${m.l}" y="${m.t}" width="${iw}" height="${ih}" fill="transparent"/></svg>`;
+  box.innerHTML = o;
+  const hit = box.querySelector(".hit"), xh = box.querySelector(".xh");
+  hit.onpointermove = e => { const r = hit.getBoundingClientRect(), k = k0 + (e.clientX - r.left) / r.width * (k1 - k0);
+    const q = d.reduce((a, b) => Math.abs(b.k - k) < Math.abs(a.k - k) ? b : a);
+    xh.setAttribute("x1", x(q.k)); xh.setAttribute("x2", x(q.k)); xh.setAttribute("opacity", 1);
+    showTip(`<div class="h">Strike ${esc(fp(q.k))}</div><div>Call <b class="up" style="float:right;margin-left:16px">${esc(fUsd(q.call))}</b></div><div>Put <b class="dn" style="float:right">${esc(fUsd(q.put))}</b></div><div>Net <b style="float:right">${esc(fUsd(q.net))}</b></div>`, e); };
+  hit.onpointerleave = () => { hideTip(); xh.setAttribute("opacity", 0); };
+}
+
+function termChart(box, s, h = 90){
+  const W = box.clientWidth || 300, m = { t:10, r:8, b:18, l:8 }, d = s.iv.term, iw = W - m.l - m.r, ih = h - m.t - m.b;
+  const v = d.map(r => r.iv * 100), lo = Math.min(...v) - .4, hi = Math.max(...v) + .4;
+  const x = i => m.l + i / (d.length - 1) * iw, y = q => m.t + (1 - (q - lo) / (hi - lo)) * ih;
+  let o = `<svg height="${h}" viewBox="0 0 ${W} ${h}"><path d="${v.map((q, i) => `${i ? "L" : "M"}${x(i)},${y(q)}`).join("")}" fill="none" stroke="#6a54a6" stroke-width="1.8"/>`;
+  d.forEach((r, i) => { o += `<circle cx="${x(i)}" cy="${y(v[i])}" r="3" fill="#fff" stroke="#6a54a6" stroke-width="1.5"/><text x="${x(i)}" y="${h-4}" text-anchor="${i === 0 ? "start" : i === d.length - 1 ? "end" : "middle"}">${esc(r.tenor)}</text>`; });
+  box.innerHTML = o + "</svg>";
+}
+
+/* ───────────── shared bits ───────────── */
+const strip = cells => `<div class="strip">${cells.map(([l, v, c, sub]) => `<div><div class="l">${l}</div><div class="v ${c || ""}">${v}</div>${sub != null ? `<div class="c">${sub}</div>` : ""}</div>`).join("")}</div>`;
+const chartBox = () => `<div class="chart"></div>`;
+const after = (el, fn) => { const b = el.querySelectorAll(".chart"); fn(b); };
+
+function allLevels(s){
+  const g = s.gex, w = s.iv.walls;
+  return [
+    { n:"IV +2σ", v:w.p2, src:"IV", t:"v", m:"Upper rest-of-day extreme" },
+    { n:"OI call wall", v:s.oi.call_wall, src:"OI", t:"g", m:`${fInt(s.oi.call_oi)} calls` },
+    { n:"Call wall", v:g.call_wall, src:"GEX", t:"g", m:"Largest call gamma: resistance" },
+    { n:"IV +1σ", v:w.p1, src:"IV", t:"v", m:"1 s.d. move up" },
+    { n:"Max gamma", v:g.max_gamma, src:"GEX", t:"b", m:"Strongest pin" },
+    { n:"Spot", v:s.spot, spot:true },
+    { n:"Gamma flip", v:g.flip, src:"GEX", t:"a", m:"Below: short gamma" },
+    { n:"IV −1σ", v:w.m1, src:"IV", t:"v", m:"1 s.d. move down" },
+    { n:"Put wall", v:g.put_wall, src:"GEX", t:"r", m:"Largest put gamma: support" },
+    { n:"OI put wall", v:s.oi.put_wall, src:"OI", t:"r", m:`${fInt(s.oi.put_oi)} puts` },
+    { n:"IV −2σ", v:w.m2, src:"IV", t:"v", m:"Lower rest-of-day extreme" },
+  ].sort((a, b) => b.v - a.v);
+}
+function levelRows(s, list, extra){
+  return list.map(l => {
+    if (l.spot) return `<tr class="spot"><td class="lbl">▸ Spot</td>${extra ? "<td></td>" : ""}<td class="n">${fp(l.v)}</td><td class="n">—</td><td class="n">—</td></tr>`;
+    const dd = l.v - s.spot;
+    return `<tr><td class="lbl"><span class="sw" style="background:var(--${({g:"up",r:"dn",a:"amb",b:"blu",v:"vio"})[l.t]})"></span>${l.n}</td>${extra ? `<td><span class="tag ${l.t}">${l.src}</span></td>` : ""}
+      <td class="n">${fp(l.v)}</td><td class="n ${cls(dd)}">${fd(dd)}</td><td class="n ${cls(dd)}">${fpc(dd / s.spot)}</td></tr>`;
+  }).join("");
+}
+
+/* ───────────── widget renderers ───────────── */
+function rRead(el, s){
+  const r = s.read, bull = r.score >= 0, neu = Math.abs(r.score) < .05;
+  el.innerHTML = `<div class="bias"><div><div class="lab">Bias</div><div class="big ${neu ? "" : bull ? "up" : "dn"}">${neu ? "Neutral" : bull ? "Bullish" : "Bearish"}</div></div>
+    <div class="kvs"><span>Confidence</span><b>${Math.round(r.confidence * 100)}%</b><span>Score</span><b class="${cls(r.score)}">${fd(r.score)}</b></div></div>
+    <div class="meter"><i style="left:${50 + Math.max(-1, Math.min(1, r.score / .6)) * 50}%"></i></div>
+    <div class="ml"><span>Bearish</span><span>Neutral</span><span>Bullish</span></div>
+    <div class="scroll"><table class="t"><thead><tr><th>Component</th><th class="n">Signal</th><th class="n">Wt</th><th class="n">Contrib</th><th></th></tr></thead><tbody>
+    ${r.components.map(c => { const v = c.value * c.weight, max = .2, wd = Math.min(50, Math.abs(v) / max * 50);
+      return `<tr title="${esc(c.note || "")}"><td class="lbl">${esc(c.name)}</td><td class="n ${cls(c.value)}">${fd(c.value)}</td><td class="n">${c.weight.toFixed(2)}</td>
+      <td class="n ${cls(v)}">${fd(v)}</td><td><div class="cellbar"><i style="${v >= 0 ? "left:50%" : "right:50%"};width:${wd}%;background:var(--${v >= 0 ? "up" : "dn"})"></i></div></td></tr>`; }).join("")}
+    </tbody></table></div><p class="fine">Fixed-rule summary, not a forecast. Weights are hand-set and untested.</p>`;
+}
+
+function rGexNet(el, s){
+  const g = s.gex, pos = g.net >= 0, ratio = g.net / g.gross, dflip = s.spot - g.flip;
+  el.innerHTML = strip([
+    ["Net GEX", fUsd(g.net), cls(g.net), `${fUsd(g.net - g.net_prev)} vs 15m`],
+    ["Gross GEX", fUsd(g.gross, false), "", "|call| + |put|"],
+    ["Regime", pos ? "Long γ" : "Short γ", pos ? "up" : "dn", pos ? "dampening" : "amplifying"],
+  ]) + `<table class="t"><tbody>
+    <tr><td class="lbl">Net / gross</td><td class="n ${cls(ratio)}">${fpc(ratio, 1)}</td></tr>
+    <tr><td class="lbl">Gamma flip</td><td class="n am">${fp(g.flip)}</td></tr>
+    <tr><td class="lbl">Spot − flip</td><td class="n ${cls(dflip)}">${fd(dflip)} pts</td></tr>
+    <tr><td class="lbl">Dealer hedging</td><td class="n" style="font-family:var(--sans)">${pos ? "Sell rallies, buy dips" : "Chase the move"}</td></tr></tbody></table>`;
+}
+
+function rGexProf(el, s){
+  el.innerHTML = `<div class="legend"><span><i style="background:var(--up)"></i>Call GEX</span><span><i style="background:var(--dn)"></i>Put GEX</span><span><i style="background:var(--ink)"></i>Net</span><span><i style="background:var(--amb)"></i>Flip</span></div>${chartBox()}`;
+  gexChart(el.querySelector(".chart"), s);
+}
+
+function rGammaLevels(el, s){
+  const g = s.gex;
+  const L = [{ n:"Call wall", v:g.call_wall, t:"g" }, { n:"Max gamma", v:g.max_gamma, t:"b" }, { n:"Spot", v:s.spot, spot:true }, { n:"Gamma flip", v:g.flip, t:"a" }, { n:"Put wall", v:g.put_wall, t:"r" }].sort((a, b) => b.v - a.v);
+  el.innerHTML = `<table class="t"><thead><tr><th>Level</th><th class="n">Price</th><th class="n">Δ pts</th><th class="n">Δ %</th></tr></thead><tbody>${levelRows(s, L)}</tbody></table>`;
+}
+
+function rOI(el, s){
+  const top = [...s.gex.by_strike].sort((a, b) => (b.coi + b.poi) - (a.coi + a.poi)).slice(0, 7).sort((a, b) => b.k - a.k);
+  const mx = Math.max(...top.map(r => Math.max(r.coi, r.poi)));
+  el.innerHTML = strip([
+    ["OI call wall", fp(s.oi.call_wall), "up", `${fInt(s.oi.call_oi)} · ${fd(s.oi.call_wall - s.spot)}`],
+    ["OI put wall", fp(s.oi.put_wall), "dn", `${fInt(s.oi.put_oi)} · ${fd(s.oi.put_wall - s.spot)}`],
+  ]) + `<div style="display:grid;gap:5px"><div class="oibar" style="color:var(--dim);font-family:var(--sans);font-size:11px"><span>Strike</span><span style="text-align:right">Put OI</span><span>Call OI</span></div>
+    ${top.map(r => `<div class="oibar" title="Calls ${fInt(r.coi)} · Puts ${fInt(r.poi)}"><span>${fk(r.k)}</span><i class="p" style="width:${r.poi / mx * 100}%"></i><i class="c" style="width:${r.coi / mx * 100}%"></i></div>`).join("")}</div>`;
+}
+
+function rIVW(el, s){
+  const w = s.iv.walls, lo = w.m2, hi = w.p2, P = v => `${Math.max(0, Math.min(100, (v - lo) / (hi - lo) * 100))}%`;
+  const L = [{ n:"IV +2σ", v:w.p2, t:"v" }, { n:"IV +1σ", v:w.p1, t:"v" }, { n:"Spot", v:s.spot, spot:true }, { n:"IV −1σ", v:w.m1, t:"v" }, { n:"IV −2σ", v:w.m2, t:"v" }];
+  el.innerHTML = `<div class="range"><div class="trk"></div><div class="b1" style="left:${P(w.m1)};right:calc(100% - ${P(w.p1)})"></div>
+    <div class="mk f" style="left:${P(s.gex.flip)}"></div><span class="lb am" style="left:${P(s.gex.flip)};top:30px">flip</span>
+    <div class="mk" style="left:${P(s.spot)}"></div><span class="lb" style="left:${P(s.spot)}">spot</span></div>
+    <table class="t"><thead><tr><th>Wall</th><th class="n">Price</th><th class="n">Δ pts</th><th class="n">Δ %</th></tr></thead><tbody>${levelRows(s, L)}</tbody></table>
+    <p class="fine">Spot ± 1σ and 2σ of the rest-of-day move from 0D ATM IV (${(s.iv.atm * 100).toFixed(1)}%).</p>`;
+}
+
+function rTerm(el, s){
+  el.innerHTML = `${chartBox()}<table class="t"><thead><tr><th>Tenor</th><th class="n">DTE</th><th class="n">ATM IV</th><th class="n">Chg</th></tr></thead><tbody>
+    ${s.iv.term.map(r => `<tr><td class="lbl">${esc(r.tenor)}</td><td class="n">${r.dte}</td><td class="n">${(r.iv * 100).toFixed(2)}</td><td class="n ${cls(r.chg)}">${fd(r.chg * 100)}</td></tr>`).join("")}</tbody></table>`;
+  termChart(el.querySelector(".chart"), s);
+}
+
+function rEM(el, s){
+  el.innerHTML = strip([["Today (rest of day)", "±" + s.iv.em_day.toFixed(2), "", `±${(s.iv.em_day / s.spot * 100).toFixed(2)}%`], ["1 week", "±" + s.iv.term[2].em.toFixed(1), "", `±${(s.iv.term[2].em / s.spot * 100).toFixed(2)}%`]])
+    + `<table class="t"><thead><tr><th>Tenor</th><th class="n">± pts</th><th class="n">Low</th><th class="n">High</th></tr></thead><tbody>
+    ${s.iv.term.map(r => `<tr><td class="lbl">${esc(r.tenor)}</td><td class="n">${r.em.toFixed(1)}</td><td class="n dn">${fp(s.spot - r.em)}</td><td class="n up">${fp(s.spot + r.em)}</td></tr>`).join("")}</tbody></table>`;
+}
+
+function rSkew(el, s){
+  const iv = s.iv, fly = (iv.put25 + iv.call25) / 2 - iv.atm * 100;
+  el.innerHTML = strip([
+    ["25Δ RR", fd(iv.rr25) + " v", cls(iv.rr25), `${fd(iv.rr25_chg)} vs 15m`],
+    ["25Δ put", iv.put25.toFixed(2), "", "IV"], ["25Δ call", iv.call25.toFixed(2), "", "IV"], ["25Δ fly", fd(fly), "", "vol"],
+  ]) + `<div class="legend"><span><i style="background:var(--vio)"></i>25Δ risk reversal (call − put), session</span></div>${chartBox()}`;
+  lineChart(el.querySelector(".chart"), s.flow.t, [{ n:"25Δ RR", v:iv.rr_series, c:"#6a54a6", area:true }], { h:130, fmt: v => fd(v) + "v", zero:false });
+}
+
+const FLOW = { call:["Net call premium", "#16774a"], put:["Net put premium", "#b2392c"], drift:["Net drift", "#2a5b98"] };
+function rSeries(el, s, key){
+  const v = s.flow[key], [name, c] = FLOW[key], last = v.at(-1), d15 = last - v.at(-2);
+  el.innerHTML = strip([["Session", fM(last), cls(last)], ["Δ 15m", fM(d15), cls(d15)], ["High", fM(Math.max(...v)), ""], ["Low", fM(Math.min(...v)), ""]]) + chartBox();
+  lineChart(el.querySelector(".chart"), s.flow.t, [{ n:name, v, c, area:true }], { h:140 });
+}
+
+function rStrikes(el, s){
+  const d = s.gex.by_strike, i0 = d.findIndex(r => r.k >= s.spot), rows = d.slice(Math.max(0, i0 - 14), i0 + 14).reverse();
+  const mx = Math.max(...d.map(r => Math.abs(r.net))), g = s.gex;
+  const tags = k => [k === g.call_wall && `<span class="tag g">CW</span>`, k === g.put_wall && `<span class="tag r">PW</span>`, k === g.max_gamma && `<span class="tag b">MG</span>`,
+                     k === s.oi.call_wall && `<span class="tag g">OI-C</span>`, k === s.oi.put_wall && `<span class="tag r">OI-P</span>`].filter(Boolean).join("");
+  let html = "", spotDone = false;
+  rows.forEach(r => {
+    if (!spotDone && r.k < s.spot){ html += `<tr class="spot"><td class="lbl">▸ Spot ${fp(s.spot)}</td><td colspan="6" style="font-family:var(--sans);color:var(--muted)">Flip ${fp(g.flip)}</td></tr>`; spotDone = true; }
+    const wd = Math.abs(r.net) / mx * 50;
+    html += `<tr><td>${fk(r.k)}${tags(r.k)}</td><td class="n up">${fUsd(r.call)}</td><td class="n dn">${fUsd(r.put)}</td><td class="n ${cls(r.net)}">${fUsd(r.net)}</td>
+      <td class="bar"><div class="cellbar"><i style="${r.net >= 0 ? "left:50%" : "right:50%"};width:${wd}%;background:var(--${r.net >= 0 ? "up" : "dn"})"></i></div></td>
+      <td class="n oi">${fInt(r.coi)}</td><td class="n oi">${fInt(r.poi)}</td></tr>`;
+  });
+  el.innerHTML = `<div class="scroll tall"><table class="t"><thead><tr><th>Strike</th><th class="n">Call GEX</th><th class="n">Put GEX</th><th class="n">Net GEX</th><th class="bar"></th><th class="n oi">Call OI</th><th class="n oi">Put OI</th></tr></thead><tbody>${html}</tbody></table></div>`;
+}
+
+/* grouped */
+function rFlow(el, s){
+  const f = s.flow, n = f.t.length;
+  el.innerHTML = strip(["call", "put", "drift"].map(k => [FLOW[k][0], fM(f[k][n-1]), cls(f[k][n-1]), `${fM(f[k][n-1] - f[k][n-2])} 15m`]))
+    + `<div class="legend"><span><i style="background:#16774a"></i>Net call</span><span><i style="background:#b2392c"></i>Net put</span><span><i style="background:#2a5b98"></i>Net drift (call − put)</span><span style="margin-left:auto;color:var(--dim)">Estimated from volume deltas, not tape</span></div>
+    ${chartBox()}
+    <div class="scroll"><table class="t"><thead><tr><th>Bucket (ET)</th><th class="n">Call Δ</th><th class="n">Put Δ</th><th class="n">Drift Δ</th><th class="n">Drift cum</th></tr></thead><tbody>
+    ${[...Array(5)].map((_, j) => { const i = n - 1 - j, dc = f.call[i] - f.call[i-1], dp = f.put[i] - f.put[i-1], dd = f.drift[i] - f.drift[i-1];
+      return `<tr><td>${esc(f.t[i-1])}–${esc(f.t[i])}</td><td class="n ${cls(dc)}">${fM(dc)}</td><td class="n ${cls(dp)}">${fM(dp)}</td><td class="n ${cls(dd)}">${fM(dd)}</td><td class="n ${cls(f.drift[i])}">${fM(f.drift[i])}</td></tr>`; }).join("")}
+    </tbody></table></div>`;
+  lineChart(el.querySelector(".chart"), f.t, [{ n:"Net call", v:f.call, c:"#16774a" }, { n:"Net put", v:f.put, c:"#b2392c" }, { n:"Net drift", v:f.drift, c:"#2a5b98", w:2.4, area:true }], { h:210 });
+}
+
+function rGamma(el, s){
+  const g = s.gex, pos = g.net >= 0;
+  el.innerHTML = strip([
+    ["Net GEX", fUsd(g.net), cls(g.net), `${fUsd(g.net - g.net_prev)} 15m`], ["Gross GEX", fUsd(g.gross, false), "", "per 1% move"],
+    ["Regime", pos ? "Long γ" : "Short γ", pos ? "up" : "dn", pos ? "dampening" : "amplifying"],
+    ["Gamma flip", fp(g.flip), "am", `spot ${fd(s.spot - g.flip)}`], ["Call / put wall", `${fk(g.call_wall)} / ${fk(g.put_wall)}`, "", `max γ ${fk(g.max_gamma)}`],
+  ]) + `<div class="legend"><span><i style="background:var(--up)"></i>Call GEX</span><span><i style="background:var(--dn)"></i>Put GEX</span><span><i style="background:var(--ink)"></i>Net</span><span><i style="background:var(--amb)"></i>Flip</span></div>${chartBox()}`;
+  gexChart(el.querySelector(".chart"), s, 240);
+}
+
+function rAllLevels(el, s){
+  el.innerHTML = `<div class="scroll"><table class="t"><thead><tr><th>Level</th><th>Src</th><th class="n">Price</th><th class="n">Δ pts</th><th class="n">Δ %</th></tr></thead><tbody>${levelRows(s, allLevels(s), true)}</tbody></table></div>
+    <p class="fine">${S.px === "idx" ? s.index + " index" : s.fut + " futures"} prices. GEX = gamma exposure, OI = open interest, IV = implied-vol walls.</p>`;
+}
+
+function rVol(el, s){
+  const iv = s.iv;
+  el.innerHTML = strip([
+    ["0D ATM IV", (iv.atm * 100).toFixed(2), "", `${fd(iv.atm_chg * 100)} vs 15m`], ["Exp. move today", "±" + iv.em_day.toFixed(2), "", `±${(iv.em_day / s.spot * 100).toFixed(2)}%`],
+    ["25Δ RR", fd(iv.rr25) + " v", cls(iv.rr25), iv.rr25 < 0 ? "puts over calls" : "calls over puts"],
+  ]) + `<div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);gap:14px;align-items:start">${chartBox()}
+    <div class="scroll"><table class="t"><thead><tr><th>Tenor</th><th class="n">ATM IV</th><th class="n">Chg</th><th class="n">EM ±</th><th class="n rng">Range</th></tr></thead><tbody>
+    ${iv.term.map(r => `<tr><td class="lbl">${esc(r.tenor)}</td><td class="n">${(r.iv * 100).toFixed(2)}</td><td class="n ${cls(r.chg)}">${fd(r.chg * 100)}</td><td class="n">${r.em.toFixed(1)}</td><td class="n rng">${fk(s.spot - r.em)}–${fk(s.spot + r.em)}</td></tr>`).join("")}
+    </tbody></table></div></div>`;
+  termChart(el.querySelector(".chart"), s, 150);
+}
+
+/* ───────────── widget catalog ───────────── */
+const W = {
+  read:    { t:"Positioning read",       c:"READ",  m:"both", cat:"General",    span:4, r:rRead },
+  strikes: { t:"Strike monitor",         c:"OMON",  m:"both", cat:"General",    span:8, r:rStrikes },
+  netcall: { t:"Net call premium",       c:"NCP",   m:"ind",  cat:"Flow",       span:4, r:(e, s) => rSeries(e, s, "call") },
+  netput:  { t:"Net put premium",        c:"NPP",   m:"ind",  cat:"Flow",       span:4, r:(e, s) => rSeries(e, s, "put") },
+  drift:   { t:"Net drift",              c:"DRFT",  m:"ind",  cat:"Flow",       span:4, r:(e, s) => rSeries(e, s, "drift") },
+  gexnet:  { t:"Net gamma exposure",     c:"GEX",   m:"ind",  cat:"Gamma",      span:4, r:rGexNet },
+  gexprof: { t:"GEX by strike",          c:"GXP",   m:"ind",  cat:"Gamma",      span:8, r:rGexProf },
+  levels:  { t:"Gamma levels",           c:"LVL",   m:"ind",  cat:"Levels",     span:4, r:rGammaLevels },
+  oiwalls: { t:"Open-interest walls",    c:"OIW",   m:"ind",  cat:"Levels",     span:4, r:rOI },
+  ivwalls: { t:"IV walls (rest of day)", c:"IVW",   m:"ind",  cat:"Levels",     span:4, r:rIVW },
+  atmiv:   { t:"ATM IV term structure",  c:"IVT",   m:"ind",  cat:"Volatility", span:4, r:rTerm },
+  em:      { t:"Expected move",          c:"EM",    m:"ind",  cat:"Volatility", span:4, r:rEM },
+  skew:    { t:"25Δ skew",               c:"SKEW",  m:"ind",  cat:"Volatility", span:4, r:rSkew },
+  g_flow:  { t:"Premium flow",           c:"FLOW",  m:"grp",  cat:"Groups",     span:8, r:rFlow,      members:["netcall","netput","drift"] },
+  g_gamma: { t:"Gamma",                  c:"GAMMA", m:"grp",  cat:"Groups",     span:8, r:rGamma,     members:["gexnet","gexprof"] },
+  g_levels:{ t:"All levels",             c:"LVLS",  m:"grp",  cat:"Groups",     span:4, r:rAllLevels, members:["levels","oiwalls","ivwalls"] },
+  g_vol:   { t:"Volatility",             c:"VOL",   m:"grp",  cat:"Groups",     span:6, r:rVol,       members:["atmiv","em","skew"] },
+};
+const DESC = {
+  read:"Rolls gamma, flow, skew and walls into one bias score.",
+  strikes:"Call, put and net GEX plus open interest per strike, around spot.",
+  netcall:"Session net call premium in 15-minute steps.",
+  netput:"Session net put premium in 15-minute steps.",
+  drift:"Call minus put premium: which way money is leaning.",
+  gexnet:"Net and gross dealer gamma, and whether moves get damped or amplified.",
+  gexprof:"Call and put gamma by strike, with flip and spot marked.",
+  levels:"Call wall, put wall, max gamma and flip, with distance from spot.",
+  oiwalls:"Strikes with the most open interest, calls against puts.",
+  ivwalls:"1σ and 2σ rest-of-day range from 0D implied vol.",
+  atmiv:"At-the-money implied vol across expiries, 0D to 3M.",
+  em:"Implied ± move and price range for each expiry.",
+  skew:"25Δ put vs call vol and the risk reversal over the session.",
+  g_flow:"Net call, net put and drift together on one chart.",
+  g_gamma:"Net GEX stats and the GEX-by-strike profile in one panel.",
+  g_levels:"Every gamma, OI and IV level, sorted by price.",
+  g_vol:"ATM IV, expected move, skew and term structure together.",
+};
+const L = (...a) => a.map(([id, span]) => ({ id, span }));
+const PRESETS = {
+  overview:{ name:"Overview", d:"Grouped panels: gamma, flow, levels and vol at a glance", mode:"grp",
+    layout:L(["g_gamma",8],["read",4],["g_flow",8],["g_levels",4],["g_vol",6],["strikes",6]) },
+  gamma:   { name:"Gamma desk", d:"Dealer positioning: GEX profile, walls and the strike monitor", mode:"ind",
+    layout:L(["gexnet",4],["levels",4],["oiwalls",4],["gexprof",12],["strikes",8],["read",4]) },
+  flow:    { name:"Flow tape", d:"Premium flow first, with the day's expected range beside it", mode:"ind",
+    layout:L(["drift",8],["read",4],["netcall",4],["netput",4],["em",4],["ivwalls",6],["skew",6]) },
+};
+const DEFAULTS = {
+  grp: PRESETS.overview.layout,
+  ind: L(["read",4],["gexnet",4],["levels",4],["gexprof",8],["ivwalls",4],["drift",6],["netcall",3],["netput",3],["em",4],["skew",4],["oiwalls",4],["atmiv",4],["strikes",8]),
+};
+const clone = o => JSON.parse(JSON.stringify(o));
+if (!S.layouts || !S.layouts.ind || !S.layouts.grp) S.layouts = clone(DEFAULTS);
+// drop unknown ids from a saved layout (keeps old saves loading if widgets change)
+for (const k of ["ind", "grp"]) S.layouts[k] = S.layouts[k].filter(it => W[it.id]);
+const layout = () => S.layouts[S.mode];
+
+function save(){ store.set("layouts", S.layouts); store.set("mode", S.mode); store.set("preset", S.preset); store.set("sym", S.sym); store.set("px", S.px); }
+function pushHist(){ S.hist.push(JSON.stringify({ layouts:S.layouts, mode:S.mode, preset:S.preset })); if (S.hist.length > 50) S.hist.shift(); $("undoBtn").disabled = false; }
+function undo(){ const h = S.hist.pop(); if (!h) return; const o = JSON.parse(h); S.layouts = o.layouts; S.mode = o.mode; S.preset = o.preset; $("undoBtn").disabled = !S.hist.length; save(); renderAll(); }
+function changed(){ S.preset = null; save(); }
+
+/* ───────────── board ───────────── */
+const SPANS = [3, 4, 6, 8, 12];
+const gripSvg = `<svg width="12" height="14" viewBox="0 0 12 14" fill="currentColor"><circle cx="3" cy="3" r="1.4"/><circle cx="9" cy="3" r="1.4"/><circle cx="3" cy="7" r="1.4"/><circle cx="9" cy="7" r="1.4"/><circle cx="3" cy="11" r="1.4"/><circle cx="9" cy="11" r="1.4"/></svg>`;
+function header(id, span, withTools = true){
+  const w = W[id], split = w.members && S.mode === "grp";
+  return `<div class="wh"><button class="grip" aria-label="Move ${esc(w.t)} (arrow keys)">${gripSvg}</button><span class="code">${w.c}</span>
+    <div style="min-width:0"><div class="ttl">${esc(w.t)}</div></div>
+    ${withTools ? `<div class="tools">${split ? `<button data-act="split" title="Split into individual widgets">SPLIT</button>` : ""}<button data-act="size" title="Change width">${span}/12</button><button data-act="rm" title="Remove" aria-label="Remove ${esc(w.t)}">✕</button></div>` : ""}</div>`;
+}
+function draw(body){ const id = body.parentNode.dataset.id; try{ W[id].r(body, snap()); }catch(err){ body.textContent = "Could not draw this panel: " + err.message; } }
+const ro = new ResizeObserver(entries => { for (const e of entries){ const b = e.target, w = Math.round(e.contentRect.width); if (b._w !== w && b.isConnected){ b._w = w; draw(b); } } });
+
+function renderBoard(){
+  const board = $("board"); ro.disconnect(); board.innerHTML = "";
+  layout().forEach(it => {
+    const el = document.createElement("section");
+    el.className = `w glass sp${it.span}`; el.dataset.id = it.id; el.dataset.span = it.span;
+    el.innerHTML = header(it.id, it.span) + `<div class="wb"></div>`;
+    board.appendChild(el);
+    const b = el.querySelector(".wb"); b._w = Math.round(b.clientWidth); draw(b); ro.observe(b);
+  });
+  if (!layout().length) board.innerHTML = `<div class="empty">The board is empty.<br>Drag widgets here from the side menu, or pick a preset.</div>`;
+}
+const domLayout = () => [...$("board").children].filter(c => c.classList.contains("w")).map(c => ({ id:c.dataset.id, span:+c.dataset.span }));
+
+$("board").addEventListener("click", e => {
+  const b = e.target.closest("[data-act]"); if (!b) return;
+  const w = b.closest(".w"), i = [...$("board").querySelectorAll(".w")].indexOf(w), it = layout()[i];
+  pushHist();
+  if (b.dataset.act === "rm") layout().splice(i, 1);
+  if (b.dataset.act === "size") it.span = SPANS[(SPANS.indexOf(it.span) + 1) % SPANS.length];
+  if (b.dataset.act === "split") layout().splice(i, 1, ...W[it.id].members.map(id => ({ id, span: W[it.id].members.length === 3 ? 4 : W[id].span })));
+  changed(); renderAll();
+});
+$("board").addEventListener("keydown", e => {
+  if (!e.target.classList.contains("grip")) return;
+  const dir = { ArrowLeft:-1, ArrowUp:-1, ArrowRight:1, ArrowDown:1 }[e.key]; if (!dir) return;
+  e.preventDefault();
+  const w = e.target.closest(".w"), i = [...$("board").querySelectorAll(".w")].indexOf(w), j = i + dir, lay = layout();
+  if (j < 0 || j >= lay.length) return;
+  pushHist(); [lay[i], lay[j]] = [lay[j], lay[i]]; changed(); renderAll();
+  $("board").querySelectorAll(".grip")[j]?.focus();
+});
+
+/* ───────────── drag & drop (pointer events: mouse, pen and touch) ───────────── */
+let D = null;
+function mkPh(span, h){ const p = document.createElement("div"); p.className = `ph sp${span}`; p.style.minHeight = h + "px"; return p; }
+function pdown(e, kind, ref){
+  if (e.button !== 0) return;
+  D = { kind, ref, x0:e.clientX, y0:e.clientY, on:false };
+  addEventListener("pointermove", pmove, { passive:false });
+  addEventListener("pointerup", pup); addEventListener("pointercancel", pup);
+}
+function begin(e){
+  D.on = true; document.body.classList.add("dragging"); hideTip();
+  const g = document.createElement("div"); g.className = "ghost glass";
+  if (D.kind === "move"){
+    const r = D.ref.getBoundingClientRect();
+    g.style.width = r.width + "px"; g.style.height = Math.min(r.height, 240) + "px";
+    g.innerHTML = D.ref.innerHTML; D.dx = e.clientX - r.left; D.dy = e.clientY - r.top;
+    D.ph = mkPh(D.ref.dataset.span, Math.min(r.height, 320)); D.ref.before(D.ph); D.ref.style.display = "none";
+    D.before = JSON.stringify(S.layouts);
+  } else {
+    const w = W[D.ref]; g.style.width = "300px";
+    g.innerHTML = header(D.ref, w.span, false) + `<div class="wb" style="height:90px;color:var(--dim);font-size:12px">Drop on the board</div>`;
+    D.dx = 30; D.dy = 18; D.ph = mkPh(w.span, 160);
+  }
+  document.body.appendChild(g); D.ghost = g;
+}
+function pmove(e){
+  if (!D) return;
+  if (!D.on){ if (Math.hypot(e.clientX - D.x0, e.clientY - D.y0) < 6) return; begin(e); }
+  e.preventDefault();
+  D.ghost.style.transform = `translate(${e.clientX - D.dx}px,${e.clientY - D.dy}px) rotate(1deg)`;
+  const board = $("board"), el = document.elementFromPoint(e.clientX, e.clientY);
+  D.overLib = D.kind === "move" && !!el?.closest("#libZone");
+  $("libZone").classList.toggle("drop-remove", D.overLib);
+  const tw = el?.closest(".w");
+  if (tw && board.contains(tw) && tw !== D.ref){
+    board.querySelector(".empty")?.remove();
+    const r = tw.getBoundingClientRect(), ref = e.clientX < r.left + r.width / 2 ? tw : tw.nextSibling;
+    if (D.ph.parentNode !== board || D.ph.nextSibling !== ref) board.insertBefore(D.ph, ref);
+  } else if (el && (el === board || el.closest(".empty")) ){
+    board.querySelector(".empty")?.remove();
+    const ws = board.querySelectorAll(".w:not([style*='none'])"), last = ws[ws.length - 1];
+    if (!D.ph.parentNode || !last || e.clientY > last.getBoundingClientRect().bottom) board.appendChild(D.ph);
+  }
+  if (e.clientY < 70) scrollBy(0, -14); else if (e.clientY > innerHeight - 70) scrollBy(0, 14);
+}
+function pup(){
+  removeEventListener("pointermove", pmove); removeEventListener("pointerup", pup); removeEventListener("pointercancel", pup);
+  const d = D; D = null; if (!d) return;
+  if (!d.on){ if (d.kind === "add") addWidget(d.ref); return; }
+  document.body.classList.remove("dragging"); $("libZone").classList.remove("drop-remove"); d.ghost.remove();
+  const board = $("board");
+  if (d.kind === "move"){
+    S.hist.push(JSON.stringify({ layouts:JSON.parse(d.before), mode:S.mode, preset:S.preset })); $("undoBtn").disabled = false;
+    if (d.overLib){ d.ref.remove(); d.ph.remove(); }
+    else { if (d.ph.parentNode === board) board.insertBefore(d.ref, d.ph); d.ph.remove(); d.ref.style.display = ""; }
+    S.layouts[S.mode] = domLayout();
+  } else {
+    if (d.ph.parentNode !== board){ renderBoard(); return; }
+    const idx = [...board.children].filter(c => c.classList.contains("w") || c === d.ph).indexOf(d.ph);
+    pushHist(); layout().splice(idx, 0, { id:d.ref, span:W[d.ref].span }); d.ph.remove();
+  }
+  changed(); renderAll();
+}
+$("board").addEventListener("pointerdown", e => {
+  const h = e.target.closest(".wh"); if (!h || e.target.closest(".tools")) return;
+  e.preventDefault(); pdown(e, "move", h.closest(".w"));
+});
+function addWidget(id){ pushHist(); layout().push({ id, span:W[id].span }); changed(); renderAll();
+  requestAnimationFrame(() => $("board").lastElementChild?.scrollIntoView({ behavior:"smooth", block:"nearest" })); }
+
+/* ───────────── side menu ───────────── */
+function renderInst(){
+  $("inst").innerHTML = Object.keys(INSTR).map(k => { const s = S.snaps[k], I = INSTR[k]; const ch = s ? s.spot - s.prev : 0;
+    return `<button data-sym="${k}" aria-pressed="${S.sym === k}"><span class="sym">${k} · ${I.idx}</span><span class="px">${s ? nf2(s.spot) : "…"}</span>
+      <span class="nm">${esc(I.name.split(" · ")[0])}</span><span class="ch ${cls(ch)}">${s ? `${fd(ch)} ${fpc(ch / s.prev)}` : ""}</span></button>`; }).join("");
+}
+function renderLibrary(){
+  const on = new Set(layout().map(it => it.id));
+  const ids = Object.keys(W).filter(id => (W[id].m === S.mode || W[id].m === "both") && !on.has(id));
+  const cats = [...new Set(ids.map(id => W[id].cat))];
+  $("lib").innerHTML = ids.length ? cats.map(c => `<div class="libcat">${c}</div>` + ids.filter(id => W[id].cat === c).map(id =>
+      `<div class="chip" data-id="${id}"><span class="code">${W[id].c}</span>${esc(W[id].t)}<button class="add" data-add="${id}" aria-label="Add ${esc(W[id].t)}">+</button></div>`).join("")).join("")
+    : `<div class="libempty">Every ${S.mode === "grp" ? "grouped" : "individual"} widget is on the board.</div>`;
+}
+$("lib").addEventListener("pointerdown", e => {
+  if (e.target.closest(".add")) return;
+  const c = e.target.closest(".chip"); if (!c) return; e.preventDefault(); pdown(e, "add", c.dataset.id);
+});
+$("lib").addEventListener("pointermove", e => { if (D && D.on) return; const c = e.target.closest(".chip"); if (!c){ hideTip(); return; }
+  const id = c.dataset.id; showTip(`<div class="h">${esc(W[id].t)}</div><div style="font-family:var(--sans)">${esc(DESC[id] || "")}</div>`, e); });
+$("lib").addEventListener("pointerleave", hideTip);
+$("lib").addEventListener("click", e => { const a = e.target.closest(".add"); if (a) addWidget(a.dataset.add); });
+
+function thumb(lay){ return `<div class="thumb">${lay.map(it => `<i style="grid-column:span ${it.span};height:${W[it.id].span >= 8 || it.id === "strikes" ? 14 : 10}px"></i>`).join("")}</div>`; }
+function renderPresets(){
+  $("presets").innerHTML = Object.entries(PRESETS).map(([k, p]) => `<button class="preset" data-p="${k}" aria-pressed="${S.preset === k}">${thumb(p.layout)}<div><b>${p.name}</b><span>${p.d}</span></div></button>`).join("");
+  $("welPresets").innerHTML = Object.entries(PRESETS).map(([k, p]) => `<button class="pp" data-p="${k}">${p.name}</button>`).join("");
+}
+function applyPreset(k){ const p = PRESETS[k]; pushHist(); S.mode = p.mode; S.layouts[p.mode] = clone(p.layout); S.preset = k; save(); renderAll(); }
+$("presets").addEventListener("click", e => { const b = e.target.closest("[data-p]"); if (b) applyPreset(b.dataset.p); });
+
+function seg(id, key, onSet){
+  $(id).addEventListener("click", e => { const b = e.target.closest("button"); if (!b || S[key] === b.dataset.v) return; onSet(b.dataset.v); });
+}
+seg("modeSeg", "mode", v => { pushHist(); S.mode = v; S.preset = Object.keys(PRESETS).find(k => PRESETS[k].mode === v && JSON.stringify(PRESETS[k].layout) === JSON.stringify(S.layouts[v])) || null; save(); renderAll(); });
+seg("pxSeg", "px", v => { S.px = v; save(); renderAll(); });
+$("inst").addEventListener("click", e => { const b = e.target.closest("[data-sym]"); if (!b || b.dataset.sym === S.sym) return; S.sym = b.dataset.sym; save(); renderAll(); maybeWelcome(); });
+$("undoBtn").onclick = undo;
+$("resetBtn").onclick = () => { pushHist(); S.layouts[S.mode] = clone(DEFAULTS[S.mode]); S.preset = S.mode === "grp" ? "overview" : null; save(); renderAll(); };
+$("tourBtn").onclick = () => showWelcome();
+$("menuBtn").onclick = () => $("side").classList.toggle("open");
+$("sideClose").onclick = () => $("side").classList.remove("open");
+document.addEventListener("click", e => { const sd = $("side"); if (sd.classList.contains("open") && !D && !sd.contains(e.target) && !e.target.closest("#menuBtn")) sd.classList.remove("open"); });
+addEventListener("keydown", e => {
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z" && !/INPUT|TEXTAREA/.test(document.activeElement.tagName)){ e.preventDefault(); undo(); }
+  if (e.key === "Escape" && !$("ov").hidden) closeWelcome();
+  else if (e.key === "Escape") $("side").classList.remove("open");
+});
+
+/* ───────────── header + toolbar ───────────── */
+function renderHeader(){
+  const s = snap(), ch = s.spot - s.prev, idx = S.px === "idx";
+  $("hTk").innerHTML = `${esc(idx ? s.index : s.fut)}<small>Index</small>`;
+  $("hNm").textContent = idx ? `${s.index} cash index · levels shown in index points` : s.name;
+  $("hQuote").innerHTML = [
+    ["Last", fp(s.spot), "big"], ["Chg", `<span class="${cls(ch)}">${fd(ch)} ${fpc(ch / s.prev)}</span>`],
+    [idx ? s.fut : s.index, idx ? nf2(s.spot) : nf2(s.spot - s.basis)], ["Basis", fd(s.basis)],
+  ].map(([l, v, c]) => `<div class="q"><span class="l">${esc(l)}</span><span class="v ${c || ""}">${v}</span></div>`).join("");
+  $("hAsof").textContent = s.asof; $("demoPill").hidden = !s.demo;
+  const p = S.preset && PRESETS[S.preset];
+  $("toolbar").innerHTML = `<span>Layout <b>${p ? p.name : "Custom"}</b></span><span>·</span><span>${S.mode === "grp" ? "Grouped" : "Individual"} view</span><span>·</span><span>${layout().length} panels</span>
+    <span style="margin-left:auto">Drag headers to rearrange · arrow keys on the grip move a panel</span>`;
+  $("modeHint").textContent = S.mode === "grp" ? "Related data sets share one panel: Flow, Gamma, Levels, Volatility. Use SPLIT on a panel to break it apart." : "Each data set is its own panel, so you can place net call, net put and net drift separately.";
+  document.querySelectorAll("#modeSeg button").forEach(b => b.setAttribute("aria-pressed", b.dataset.v === S.mode));
+  document.querySelectorAll("#pxSeg button").forEach(b => b.setAttribute("aria-pressed", b.dataset.v === S.px));
+}
+function tickClock(){ const q = 900000, left = q - (Date.now() % q); $("hNext").textContent = `${Math.floor(left / 60000)}:${String(Math.floor(left / 1000) % 60).padStart(2, "0")}`; }
+
+function renderAll(){ if (!snap()) return; renderInst(); renderHeader(); renderPresets(); renderBoard(); renderLibrary(); }
+
+/* ───────────── welcome ───────────── */
+function showWelcome(){
+  const I = INSTR[S.sym];
+  $("welCode").textContent = `${S.sym} · ${I.idx}`; $("welSub").textContent = `First time on the ${I.name.split(" · ")[0]} board`;
+  $("welTitle").textContent = `Welcome to ${S.sym} · ${I.idx}. Build your board.`;
+  $("ov").hidden = false; $("welGo").focus();
+}
+const wKey = () => "welcomed." + (AUTH.user || "anon");
+function closeWelcome(){ $("ov").hidden = true; const w = store.get(wKey(), {}); w[S.sym] = 1; store.set(wKey(), w); }
+function maybeWelcome(){ if (AUTH.user && !store.get(wKey(), {})[S.sym]) showWelcome(); }
+$("welGo").onclick = closeWelcome;
+$("welPresets").addEventListener("click", e => { const b = e.target.closest("[data-p]"); if (!b) return; applyPreset(b.dataset.p); closeWelcome(); });
+
+/* ───────────── sign-in ─────────────
+   Real protection lives on the server: it must answer /api/snapshot only for a
+   valid session cookie. This screen only decides what the page shows.
+   Preview mode (no server reachable) accepts the demo account and only ever
+   shows synthetic data. Set ALLOW_PREVIEW = false for a production build. */
+const ALLOW_PREVIEW = true;
+/* Owner sign-in for preview mode. Only a PBKDF2 hash is stored here; the dev panel's
+   "New owner password" makes a new line. With a server, the server checks the owner's
+   password and sends role:"owner" with the user. */
+const OWNER = null;   // off: paste a line from the dev panel's "New owner password" to turn it on
+const b64d = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+const b64e = b => btoa(String.fromCharCode(...new Uint8Array(b)));
+async function pbkdf2(pw, salt, iter){
+  const k = await crypto.subtle.importKey("raw", new TextEncoder().encode(pw), "PBKDF2", false, ["deriveBits"]);
+  return b64e(await crypto.subtle.deriveBits({ name:"PBKDF2", hash:"SHA-256", salt, iterations:iter }, k, 256));
+}
+async function ownerOk(pw){ if (!OWNER) return false; try{ return (await pbkdf2(pw, b64d(OWNER.salt), OWNER.iter)) === OWNER.hash; }catch{ return false; } }
+const AUTH = { server:false, user:null };
+const PREV_KEY = "optterm.preview.user";
+const prevGet = () => { try{ return sessionStorage.getItem(PREV_KEY) || localStorage.getItem(PREV_KEY); }catch{ return null; } };
+const prevSet = (u, keep) => { try{ (keep ? localStorage : sessionStorage).setItem(PREV_KEY, u); }catch{} };
+const prevClear = () => { try{ sessionStorage.removeItem(PREV_KEY); localStorage.removeItem(PREV_KEY); }catch{} };
+
+async function checkSession(){
+  try{
+    const r = await fetch("./api/session", { cache:"no-store", credentials:"same-origin" });
+    const ct = r.headers.get("content-type") || "";
+    if (r.status === 401){ AUTH.server = true; return null; }
+    if (!r.ok || !ct.includes("json")) throw 0;
+    AUTH.server = true; const j = await r.json(); return j && j.user ? (typeof j.user === "string" ? { name:j.user } : j.user) : null;
+  }catch{
+    AUTH.server = false; return ALLOW_PREVIEW ? prevGet() : null;
+  }
+}
+function showLogin(msg){
+  $("app").hidden = true; $("ov").hidden = true; $("login").hidden = false;
+  $("lNote").hidden = AUTH.server || !ALLOW_PREVIEW;
+  if (!AUTH.server && !ALLOW_PREVIEW) msg = msg || "Can't reach the optterm server. Try again shortly.";
+  $("lPass").value = "";
+  if (RESET_TOKEN && AUTH.server){ view("reset"); return; }
+  view("signin", msg);
+  if ($("lUser").value) $("lPass").focus();
+}
+async function enter(u){
+  const p = typeof u === "string" ? { name:u } : { ...u, name:String(u.name || u.username || "") };
+  AUTH.user = p.name; AUTH.profile = { plan:"free", ...p };
+  if (!AUTH.server){
+    if (OWNER && p.name === OWNER.user) Object.assign(AUTH.profile, { role:"owner", plan:"advanced", first_login:false });
+    AUTH.profile.email = AUTH.profile.email || `${p.name}@example.com`; AUTH.profile.created = AUTH.profile.created || new Date().toISOString(); }
+  AUTH.viewAs = null; $("devBtn").hidden = !isOwner();
+  const open = store.get("pref.openOn", "last"); if (open !== "last" && INSTR[open]) S.sym = open;
+  $("login").hidden = true; $("app").hidden = false;
+  renderWho(); S.hist = []; $("undoBtn").disabled = true;
+  await refresh();
+  const q = new URLSearchParams(location.search);
+  if (q.has("upgraded")){ history.replaceState(null, "", location.pathname); if (AUTH.profile.plan === "advanced") toast("Advanced is active. Thanks for upgrading."); }
+  if (!maybeUpsell()) maybeWelcome();
+}
+async function signOut(msg){
+  if (AUTH.server){ try{ await fetch("./api/logout", { method:"POST", credentials:"same-origin" }); }catch{} }
+  prevClear(); AUTH.user = null; AUTH.profile = null; AUTH.viewAs = null; Object.assign(ADM, { tab:"overview", users:[], tickets:[], loaded:false, user:null, ticket:null }); backUsers(); backTickets(); $("devBtn").hidden = true; $("dev").hidden = true; $("acct").hidden = true; $("up").hidden = true; S.snaps = {}; ro.disconnect(); $("board").innerHTML = ""; $("side").classList.remove("open");
+  showLogin(msg);
+}
+const VIEWS = ["signin", "create", "forgot", "sent", "reset"];
+function view(v, okMsg){
+  document.querySelectorAll("#login [data-view]").forEach(el => el.hidden = el.dataset.view !== v);
+  document.querySelectorAll("#login .lerr").forEach(el => el.textContent = "");
+  $("lOk").hidden = !okMsg; $("lOk").textContent = okMsg || "";
+  const f = document.querySelector(`#login [data-view="${v}"] input:not([type=checkbox])`);
+  if (f) f.focus(); else document.querySelector(`#login [data-view="${v}"] .lbtn`)?.focus();
+}
+$("login").addEventListener("click", e => { const g = e.target.closest("[data-go]"); if (g){ e.preventDefault(); view(g.dataset.go); } });
+$("login").addEventListener("click", e => {
+  const b = e.target.closest("[data-peek]"); if (!b) return;
+  const p = $(b.dataset.peek), show = p.type === "password"; p.type = show ? "text" : "password";
+  b.textContent = show ? "Hide" : "Show"; b.setAttribute("aria-label", show ? "Hide password" : "Show password"); p.focus();
+});
+$("login").addEventListener("keyup", e => { if (!e.target.matches("input[type=password]")) return;
+  const c = e.target.closest(".fld")?.querySelector(".caps"); if (c) c.hidden = !(e.getModifierState && e.getModifierState("CapsLock")); });
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/, USER_RE = /^[A-Za-z0-9._-]{3,32}$/;
+function strength(pw){ let n = 0; if (pw.length >= 10) n++; if (pw.length >= 14) n++; if (/[a-z]/.test(pw) && /[A-Z]/.test(pw)) n++; if (/\d/.test(pw)) n++; if (/[^A-Za-z0-9]/.test(pw)) n++; return n; }
+$("cPass").addEventListener("input", () => {
+  const pw = $("cPass").value, n = strength(pw), m = $("cMeter");
+  m.style.width = (pw ? Math.max(12, n / 5 * 100) : 0) + "%"; m.style.background = n <= 1 ? "var(--dn)" : n <= 3 ? "var(--amb)" : "var(--up)";
+  $("cHint").textContent = !pw ? "At least 10 characters." : pw.length < 10 ? `${10 - pw.length} more character${pw.length === 9 ? "" : "s"} needed.` : n <= 2 ? "OK. Longer or more varied is stronger." : "Strong password.";
+});
+function fail(form, msg, field){ form.querySelector(".lerr").textContent = msg; if (field){ field.setAttribute("aria-invalid", true); field.focus(); } }
+function busy(form, on, label){ const b = form.querySelector(".lbtn"); b.disabled = on; if (on){ b.dataset.l = b.textContent; b.textContent = label; } else if (b.dataset.l) b.textContent = b.dataset.l; }
+async function post(url, body, method = "POST"){
+  try{ const r = await fetch(url, { method, credentials:"same-origin", headers:{ "Content-Type":"application/json" }, body:JSON.stringify(body) });
+       let j = {}; try{ j = await r.json(); }catch{} return { status:r.status, ok:r.ok, j }; }
+  catch{ return { status:0, ok:false, j:{} }; }
+}
+const NET = "Can't reach the optterm server.";
+const generic = st => st === 429 ? "Too many attempts. Wait a minute and try again." : st === 0 ? NET : "Something went wrong. Try again.";
+document.querySelectorAll("#login form").forEach(f => f.addEventListener("input", e => e.target.removeAttribute("aria-invalid")));
+
+/* sign in */
+$("lForm").addEventListener("submit", async e => {
+  e.preventDefault(); const f = e.currentTarget;
+  const u = $("lUser").value.trim(), p = $("lPass").value, keep = $("lRemember").checked;
+  if (!u) return fail(f, "Enter your username.", $("lUser"));
+  if (!p) return fail(f, "Enter your password.", $("lPass"));
+  busy(f, true, "Signing in…"); f.querySelector(".lerr").textContent = "";
+  let user = null, err = "";
+  if (AUTH.server){
+    const r = await post("./api/login", { username:u, password:p, remember:keep });
+    if (r.ok) user = r.j.user || { name:u }; else err = r.status === 401 ? "Incorrect username or password." : generic(r.status);
+  } else if (ALLOW_PREVIEW){
+    if (u === "demo" && p === "demo"){ user = "demo"; prevSet(user, keep); }
+    else if (OWNER && u.toLowerCase() === OWNER.user && await ownerOk(p)){ user = OWNER.user; prevSet(user, keep); }
+    else err = "Incorrect username or password. In preview mode use demo / demo.";
+  } else err = NET;
+  busy(f, false);
+  $("lPass").value = "";
+  if (!user) return fail(f, err, $("lPass"));
+  enter(user);
+});
+
+/* create account */
+$("cForm").addEventListener("submit", async e => {
+  e.preventDefault(); const f = e.currentTarget;
+  const u = $("cUser").value.trim(), em = $("cEmail").value.trim(), p = $("cPass").value, p2 = $("cPass2").value;
+  if (!USER_RE.test(u)) return fail(f, "Usernames are 3–32 letters, numbers, dots, dashes or underscores.", $("cUser"));
+  if (!EMAIL_RE.test(em)) return fail(f, "Enter a valid email address.", $("cEmail"));
+  if (p.length < 10) return fail(f, "Use at least 10 characters for your password.", $("cPass"));
+  if (p.toLowerCase().includes(u.toLowerCase())) return fail(f, "Your password can't contain your username.", $("cPass"));
+  if (p !== p2) return fail(f, "The passwords don't match.", $("cPass2"));
+  busy(f, true, "Creating your free account…"); f.querySelector(".lerr").textContent = "";
+  if (AUTH.server){
+    const r = await post("./api/register", { username:u, email:em, password:p });
+    busy(f, false);
+    if (r.status === 409) return fail(f, r.j.field === "email" ? "An account already uses that email. Try signing in or resetting your password." : "That username is taken. Try another.", r.j.field === "email" ? $("cEmail") : $("cUser"));
+    if (r.status === 400) return fail(f, r.j.message ? String(r.j.message) : "Check the details and try again.");
+    if (!r.ok) return fail(f, generic(r.status));
+    $("cPass").value = $("cPass2").value = "";
+    if (r.j.user){ enter({ first_login:true, ...(typeof r.j.user === "string" ? { name:r.j.user } : r.j.user) }); return; }   // server signed the new user in
+    $("lUser").value = u; view("signin", r.j.verify ? "Free account created. Confirm your email, then sign in." : "Free account created. Sign in to continue.");
+  } else if (ALLOW_PREVIEW){
+    busy(f, false); $("cPass").value = $("cPass2").value = "";
+    $("lUser").value = "demo";
+    view("signin", `Preview only: "${u}" was not saved, because there's no server. Sign in with demo / demo.`);
+  } else { busy(f, false); fail(f, NET); }
+});
+
+/* forgot password: the answer is the same whether or not the email has an account */
+$("fForm").addEventListener("submit", async e => {
+  e.preventDefault(); const f = e.currentTarget, em = $("fEmail").value.trim();
+  if (!EMAIL_RE.test(em)) return fail(f, "Enter a valid email address.", $("fEmail"));
+  busy(f, true, "Sending…"); f.querySelector(".lerr").textContent = "";
+  if (AUTH.server){
+    const r = await post("./api/password/forgot", { email:em });
+    busy(f, false);
+    if (!r.ok) return fail(f, generic(r.status));
+    $("sentMsg").textContent = `If an account uses ${em}, we've sent it a link to reset the password. The link expires in 30 minutes.`;
+  } else if (ALLOW_PREVIEW){
+    busy(f, false);
+    $("sentMsg").textContent = `Preview mode: no email was sent to ${em}, because there's no server. With the server connected, this is where the reset link goes out.`;
+  } else { busy(f, false); return fail(f, NET); }
+  view("sent");
+});
+
+/* reset password, opened from the emailed link: /?reset=<token> on your own server */
+const RESET_TOKEN = new URLSearchParams(location.search).get("reset");
+$("rForm").addEventListener("submit", async e => {
+  e.preventDefault(); const f = e.currentTarget, p = $("rPass").value, p2 = $("rPass2").value;
+  if (p.length < 10) return fail(f, "Use at least 10 characters for your password.", $("rPass"));
+  if (p !== p2) return fail(f, "The passwords don't match.", $("rPass2"));
+  busy(f, true, "Saving…");
+  const r = await post("./api/password/reset", { token:RESET_TOKEN, password:p });
+  busy(f, false); $("rPass").value = $("rPass2").value = "";
+  if (r.status === 400 || r.status === 410) return fail(f, "This reset link has expired or was already used. Request a new one.");
+  if (!r.ok) return fail(f, generic(r.status));
+  history.replaceState(null, "", location.pathname);   // drop the token from the address bar
+  view("signin", "Password updated. Sign in with your new password.");
+});
+$("outBtn").onclick = () => signOut("You're signed out.");
+
+/* ───────────── plans, upgrade prompt, account menu ─────────────
+   Server endpoints this uses (all with the session cookie):
+   POST /api/billing/checkout → {url}  hosted checkout page (e.g. Stripe Checkout); return to /?upgraded=1
+   POST /api/billing/portal   → {url}  hosted billing page to change or cancel
+   POST /api/account/onboarded         records that the upgrade offer was shown
+   PATCH /api/account {email} · POST /api/account/password {current,password} · DELETE /api/account {confirm}
+   POST /api/support {topic,message,diagnostics}
+   The session's user object: name, email, plan ("free"|"advanced"), role ("user"|"owner"), created, first_login.
+   optterm_server implements all of these; see the README. */
+const PLANS = {
+  free:     { name:"Free", price:"$0", per:"", note:"No card needed",
+              items:[["ES · SPX and NQ · NDX boards"], ["Options data delayed about 15 minutes"], ["Every panel, both data views and all presets"], ["New snapshot every 15 minutes"]] },
+  advanced: { name:"Advanced", price:"$59", was:"$199", per:"/ month", note:"Sale price: regular $199 a month", // ← your price; the % off is worked out from was and price
+              items:[["Everything in Free"], ["Live options data instead of delayed", "Coming soon"], ["Levels and flow that update as the market moves", "Coming soon"]] },
+};
+const prof = () => AUTH.profile || { name:"", plan:"free" };
+const isOwner = () => prof().role === "owner";
+const effPlan = () => AUTH.viewAs || (isOwner() ? "owner" : prof().plan);
+const isAdv = () => effPlan() === "advanced" || effPlan() === "owner";
+const pctOff = P => { const n = x => parseFloat(String(x).replace(/[^0-9.]/g, "")); return Math.round((1 - n(P.price) / n(P.was)) * 100); };
+function plansHTML(){
+  return ["free", "advanced"].map(k => { const P = PLANS[k], cur = effPlan() === k;
+    return `<div class="pc ${k === "advanced" ? "adv" : ""}"><h3>${esc(P.name)}${k === "advanced" ? ' <span class="plan adv">ADVANCED</span>' : ""}${cur ? '<span class="cur">Current plan</span>' : ""}</h3>
+      ${P.was ? `<div class="sale"><s>${esc(P.was)}</s><span class="off">Sale · ${pctOff(P)}% off</span></div>` : ""}<div class="price">${esc(P.price)} <small>${esc(P.per)}</small></div><div class="note">${esc(P.note || "")}</div>
+      <ul>${P.items.map(([t, soon]) => `<li><span>${esc(t)}${soon ? ` <span class="soon">${esc(soon)}</span>` : ""}</span></li>`).join("")}</ul></div>`; }).join("");
+}
+function renderWho(){
+  const p = prof(), ini = (p.name || "?").slice(0, 1).toUpperCase(), ep = effPlan();
+  for (const [a, n, pl] of [["whoAv","whoName","whoPlan"], ["hAv","hName","hPlan"], ["aAv","aName","aPlan"]]){
+    $(a).textContent = ini; $(n).textContent = p.name; $(pl).textContent = ep.toUpperCase(); $(pl).className = "plan" + (ep === "owner" ? " own" : ep === "advanced" ? " adv" : ""); }
+  $("aEmail").textContent = p.email || "";
+}
+let toastT; function toast(t){ const el = $("toast"); el.textContent = t; el.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => el.hidden = true, 4200); }
+function say(el, text, ok){ el.textContent = text; el.className = "msg " + (ok ? "ok" : "err"); }
+const PREVIEW_NOTE = "Preview mode: nothing was saved, because there's no server.";
+
+/* upgrade prompt: once, after a new free account's first sign-in */
+const upKey = () => "upsell." + prof().name;
+function maybeUpsell(){
+  const p = prof();
+  if (isAdv() || p.first_login === false || store.get(upKey(), 0)) return false;
+  $("upPlans").innerHTML = plansHTML(); $("up").querySelector("[data-msg]").textContent = "";
+  $("up").hidden = false; $("up").querySelector("[data-upgrade]").focus(); return true;
+}
+function closeUp(){
+  $("up").hidden = true; store.set(upKey(), 1);
+  if (AUTH.server) post("./api/account/onboarded", {});
+  maybeWelcome();
+}
+$("up").addEventListener("click", e => { if (e.target.closest("[data-close-up]") || e.target === $("up")) closeUp(); });
+
+async function goBilling(btn, msgEl, kind){
+  if (!AUTH.server) return say(msgEl, kind === "checkout" ? "Preview mode: checkout isn't connected, so nothing was charged." : "Preview mode: billing isn't connected.");
+  btn.disabled = true; const r = await post(`./api/billing/${kind}`, { plan:"advanced" }); btn.disabled = false;
+  if (r.ok && /^https:\/\//.test(r.j.url || "")){ say(msgEl, "Opening secure checkout…", true); location.href = r.j.url; return; }
+  say(msgEl, r.j.message && r.status !== 0 ? String(r.j.message) : r.status === 409 ? "You already have Advanced." : generic(r.status));
+}
+document.addEventListener("click", e => {
+  const b = e.target.closest("[data-upgrade],[data-portal]"); if (!b) return;
+  const msg = b.closest(".upc, [data-panel]").querySelector("[data-msg]");
+  goBilling(b, msg, b.hasAttribute("data-portal") ? "portal" : "checkout");
+});
+
+/* account menu */
+const FAQ = [
+  ["What is optterm?", "A positioning terminal for ES and NQ futures. Every 15 minutes it reads SPX and NDX option chains, estimates where options dealers are likely hedged, and shows the levels that follow from that: gamma flip, call and put walls, implied-volatility ranges and premium flow."],
+  ["Why is the data delayed?", "Free accounts use Cboe delayed quotes, which run about 15 minutes behind the market. Advanced is the plan that will carry live data instead."],
+  ["When will live data be available?", "It isn't available yet. When it launches, Advanced accounts get it automatically, with no change needed on your side."],
+  ["What does Advanced include today?", "Today Advanced includes everything in Free. Live data is added to Advanced when it launches."],
+  ["How do I change or cancel Advanced?", "Open the account menu, choose Advanced access, then Manage billing. Billing opens on a secure payment page."],
+  ["Is the bullish or bearish read a forecast?", "No. It's a fixed-rule summary of positioning. The weights are hand-set and were never fitted or backtested, so treat it as context, not a prediction."],
+  ["What is net drift?", "Net call premium minus net put premium over the session. It's estimated from changes in traded volume between delayed snapshots, not from trade-by-trade tape."],
+  ["What do gamma flip and call and put walls mean?", "The gamma flip is roughly where dealers switch from damping moves (above) to amplifying them (below). The call wall and put wall are the strikes with the most call and put gamma; price often stalls near them."],
+  ["How do I rearrange the board?", "Drag any panel by its header. Pull new widgets in from the side menu, and drag a panel back to the menu to remove it. With the keyboard, focus a panel's grip and use the arrow keys."],
+  ["What's the difference between Individual and Grouped?", "Individual shows every data set as its own panel. Grouped combines related sets: call premium, put premium and net drift become one Flow panel, for example. SPLIT on a grouped panel breaks it apart."],
+  ["My layout changed or disappeared.", "Layouts are saved in each browser, so a different browser or device starts fresh. Pick a preset, or use Reset layout under Account & settings."],
+  ["Is this financial advice?", "No. optterm shows delayed market data and fixed-rule summaries. Nothing here is financial advice."],
+];
+function renderFaq(){
+  const q = $("faqQ").value.trim().toLowerCase(), hits = FAQ.filter(([a, b]) => !q || (a + " " + b).toLowerCase().includes(q));
+  $("faqList").innerHTML = hits.length ? hits.map(([a, b]) => `<details${q ? " open" : ""}><summary>${esc(a)}</summary><p>${esc(b)}</p></details>`).join("")
+    : `<div class="none">No answers match “${esc(q)}”.</div>`;
+}
+$("faqQ").addEventListener("input", renderFaq);
+
+function fmtDate(iso){ const d = new Date(iso); return isNaN(d) ? "—" : d.toLocaleDateString("en-US", { year:"numeric", month:"long", day:"numeric" }); }
+function renderAcct(){
+  const p = prof(), adv = isAdv(), sn = snap();
+  renderWho();
+  $("aInfo").innerHTML = [["Username", p.name], ["Email", p.email || "—"], ["Plan", effPlan() === "owner" ? "Owner (full access)" : adv ? "Advanced" : "Free"], ["Member since", p.created ? fmtDate(p.created) : "—"]]
+    .map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join("");
+  $("emNew").value = $("emNew").value || p.email || "";
+  $("prefOpen").value = store.get("pref.openOn", "last"); $("prefPx").value = S.px; $("delName").textContent = p.name;
+  const own = effPlan() === "owner";
+  $("advStatus").innerHTML = own ? `<span class="dot" style="background:var(--up)"></span><span>Owner account: full access to every plan. Billing doesn't apply.</span>` : adv ? `<span class="dot" style="background:var(--up)"></span><span>You're on <b>Advanced</b>. Live data is added to your plan when it launches.</span>`
+                                 : `<span class="dot"></span><span>You're on <b>Free</b>: the full board on data delayed about 15 minutes.</span>`;
+  $("advPlans").innerHTML = plansHTML();
+  $("advBtns").innerHTML = own ? "" : adv ? `<button class="b2" data-portal>Manage billing</button>` : `<button class="b1 gold" data-upgrade>Upgrade to Advanced</button>`;
+  $("supStatus").innerHTML = `<span class="dot"></span><span>${sn && sn.demo ? "Demo data (no server connected)" : "Cboe delayed feed"} · last snapshot <b>${esc(sn ? sn.asof : "—")}</b> · updates every 15 minutes</span>`;
+  $("supReply").textContent = p.email ? `We reply by email to ${p.email}.` : "";
+  renderFaq();
+}
+function openAcct(tab = "account"){ renderAcct(); $("acct").hidden = false; $("side").classList.remove("open"); selTab(tab, true); }
+function closeAcct(){ $("acct").hidden = true; $("delForm").hidden = true; }
+function selTab(t, focus){
+  document.querySelectorAll("#acct [role=tab]").forEach(b => b.setAttribute("aria-selected", b.dataset.tab === t));
+  document.querySelectorAll("#acct [data-panel]").forEach(p => p.hidden = p.dataset.panel !== t);
+  $("acct").querySelector(".dbody").scrollTop = 0;
+  if (focus) $("acct").querySelector(`[data-tab="${t}"]`).focus();
+}
+$("acctBtn").onclick = () => openAcct();
+$("whoBtn").onclick = () => openAcct();
+$("acct").addEventListener("click", e => {
+  if (e.target.closest("[data-close-acct]")) return closeAcct();
+  const t = e.target.closest("[data-tab],[data-tabgo]"); if (t) selTab(t.dataset.tab || t.dataset.tabgo, true);
+});
+$("acct").querySelector("[role=tablist]").addEventListener("keydown", e => {
+  const tabs = [...$("acct").querySelectorAll("[role=tab]")], i = tabs.indexOf(document.activeElement), d = { ArrowRight:1, ArrowLeft:-1 }[e.key];
+  if (i < 0 || !d) return; e.preventDefault(); selTab(tabs[(i + d + tabs.length) % tabs.length].dataset.tab, true);
+});
+addEventListener("keydown", e => {
+  if (e.key !== "Escape") return;
+  if (!$("dev").hidden){ e.stopImmediatePropagation(); closeDev(); $("devBtn").focus(); }
+  else if (!$("up").hidden){ e.stopImmediatePropagation(); closeUp(); }
+  else if (!$("acct").hidden){ e.stopImmediatePropagation(); closeAcct(); $("acctBtn").focus(); }
+}, true);
+
+$("emForm").addEventListener("submit", async e => {
+  e.preventDefault(); const f = e.currentTarget, m = f.querySelector("[data-msg]"), em = $("emNew").value.trim();
+  if (!EMAIL_RE.test(em)) return say(m, "Enter a valid email address.");
+  if (!AUTH.server) return say(m, PREVIEW_NOTE);
+  const b = f.querySelector(".b1"); b.disabled = true; const r = await post("./api/account", { email:em }, "PATCH"); b.disabled = false;
+  if (r.status === 409) return say(m, "Another account already uses that email.");
+  if (!r.ok) return say(m, generic(r.status));
+  AUTH.profile.email = em; renderAcct(); say(m, r.j.verify ? "Check your inbox to confirm the new address." : "Email saved.", true);
+});
+$("pwForm").addEventListener("submit", async e => {
+  e.preventDefault(); const f = e.currentTarget, m = f.querySelector("[data-msg]");
+  const cur = $("pwCur").value, p1 = $("pwNew").value, p2 = $("pwNew2").value;
+  if (!cur) return say(m, "Enter your current password.");
+  if (p1.length < 10) return say(m, "Use at least 10 characters for the new password.");
+  if (p1 !== p2) return say(m, "The new passwords don't match.");
+  if (!AUTH.server){ $("pwCur").value = $("pwNew").value = $("pwNew2").value = ""; return say(m, PREVIEW_NOTE); }
+  const b = f.querySelector(".b1"); b.disabled = true; const r = await post("./api/account/password", { current:cur, password:p1 }); b.disabled = false;
+  $("pwCur").value = $("pwNew").value = $("pwNew2").value = "";
+  if (r.status === 401) return say(m, "Your current password is incorrect.");
+  if (!r.ok) return say(m, generic(r.status));
+  say(m, "Password changed. Other devices were signed out.", true);
+});
+$("prefOpen").onchange = () => { store.set("pref.openOn", $("prefOpen").value); toast("Saved. optterm opens there next time you sign in."); };
+$("prefPx").onchange = () => { S.px = $("prefPx").value; save(); renderAll(); toast("Prices updated."); };
+$("prefTips").onclick = () => { store.set(wKey(), {}); toast("Welcome tips will show again on each board."); };
+$("prefLayout").onclick = () => { $("resetBtn").click(); toast("Board layout reset."); };
+$("aOut").onclick = () => signOut("You're signed out.");
+$("delOpen").onclick = () => { $("delForm").hidden = false; $("delConfirm").value = ""; $("delConfirm").focus(); };
+$("delCancel").onclick = () => { $("delForm").hidden = true; };
+$("delForm").addEventListener("submit", async e => {
+  e.preventDefault(); const f = e.currentTarget, m = f.querySelector("[data-msg]");
+  if ($("delConfirm").value.trim() !== prof().name) return say(m, "Type your username exactly to confirm.");
+  if (!AUTH.server) return say(m, "Preview mode: there's no account on a server to delete.");
+  const b = f.querySelector(".b1"); b.disabled = true; const r = await post("./api/account", { confirm:prof().name }, "DELETE"); b.disabled = false;
+  if (!r.ok) return say(m, generic(r.status));
+  signOut("Your account was deleted.");
+});
+$("supForm").addEventListener("submit", async e => {
+  e.preventDefault(); const f = e.currentTarget, m = f.querySelector("[data-msg]"), text = $("supMsg").value.trim();
+  if (text.length < 10) return say(m, "Add a little more detail (at least 10 characters).");
+  const sn = snap(), diag = $("supDiag").checked ? { browser:navigator.userAgent, screen:`${innerWidth}×${innerHeight}`, instrument:S.sym, view:S.mode, prices:S.px, preset:S.preset, snapshot:sn ? sn.asof : null } : null;
+  if (!AUTH.server) return say(m, "Preview mode: your message wasn't sent, because there's no server.");
+  const b = f.querySelector(".b1"); b.disabled = true; const r = await post("./api/support", { topic:$("supTopic").value, message:text, diagnostics:diag }); b.disabled = false;
+  if (!r.ok) return say(m, generic(r.status));
+  $("supMsg").value = ""; say(m, "Thanks, your message was sent." + (prof().email ? ` We'll reply to ${prof().email}.` : ""), true);
+});
+
+async function startAuth(){ const u = await checkSession(); if (u) enter(u); else showLogin(); }
+
+/* ───────────── boot ───────────── */
+async function refresh(){
+  const [es, nq] = await Promise.all([load("ES"), load("NQ")]); S.snaps.ES = es; S.snaps.NQ = nq;
+  const sh = clone(es); sh.gex.by_strike = sh.gex.by_strike.slice(0, 2); sh.flow = { t:sh.flow.t.slice(0, 3), call:sh.flow.call.slice(0, 3), put:sh.flow.put.slice(0, 3), drift:sh.flow.drift.slice(0, 3) };
+  sh.iv.rr_series = sh.iv.rr_series.slice(0, 3); sh.iv.term = sh.iv.term.slice(0, 2);
+  $("shape").textContent = JSON.stringify(sh, (k, v) => typeof v === "number" ? +v.toFixed(4) : v, 2).replace(/\n\s+\]/g, " …]");
+  renderAll();
+}
+/* ───────────── dev panel (owner only) ─────────────
+   Hiding it is cosmetic: anything that matters must be checked by the server. */
+const RLOG = [];
+{ const f0 = window.fetch.bind(window);
+  window.fetch = async (u, o = {}) => {
+    const t0 = performance.now(), m = (o.method || "GET").toUpperCase();
+    const path = String(u).replace(location.origin, "").replace(/([?&]key=)[^&]*/, "$1•••");
+    const add = st => { RLOG.unshift({ at:new Date(), m, path, st, ms:Math.round(performance.now() - t0) }); RLOG.length = Math.min(RLOG.length, 40); if (!$("dev").hidden) renderLog(); };
+    try{ const r = await f0(u, o); add(r.status); return r; }catch(e){ add("failed"); throw e; }
+  }; }
+const PLAN0 = { price:PLANS.advanced.price, was:PLANS.advanced.was, note:PLANS.advanced.note };
+function renderLog(){
+  $("dLog").innerHTML = RLOG.length ? RLOG.map(r => `<tr><td>${r.at.toTimeString().slice(0, 8)}</td><td>${r.m}</td><td class="u">${esc(r.path)}</td><td class="${typeof r.st === "number" && r.st < 400 ? "ok" : "bad"}">${r.st}</td><td>${r.ms}</td></tr>`).join("")
+    : `<tr><td colspan="5" style="color:var(--dim)">No requests yet.</td></tr>`;
+}
+function renderDev(){
+  const p = prof(), es = S.snaps.ES, nq = S.snaps.NQ;
+  const kv = rows => rows.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join("");
+  $("dSess").innerHTML = kv([["Mode", AUTH.server ? "Server" : "Preview (no server)"], ["User", p.name], ["Role", p.role || "user"], ["Plan on account", p.plan],
+    ["Viewing as", effPlan()], ["ALLOW_PREVIEW", ALLOW_PREVIEW ? "true (set false for production)" : "false"], ["Secure context", isSecureContext ? "yes" : "no"]]);
+  const src = s => !s ? "—" : `${s.demo ? "demo" : "server"} · ${s.asof}`;
+  $("dData").innerHTML = kv([["ES · SPX", src(es)], ["NQ · NDX", src(nq)], ["Showing", `${S.sym} · ${S.mode === "grp" ? "Grouped" : "Individual"} · ${S.px === "idx" ? "index" : "futures"} prices`], ["Panels", String(document.querySelectorAll("#board > .panel, #board > [data-id]").length)]]);
+  document.querySelectorAll("#dView [data-as]").forEach(b => b.setAttribute("aria-pressed", b.dataset.as === effPlan()));
+  $("dPNow").value = PLANS.advanced.price.replace(/[^0-9.]/g, ""); $("dPWas").value = (PLANS.advanced.was || "").replace(/[^0-9.]/g, "");
+  renderKeys(); renderLog();
+}
+function renderKeys(){
+  const ks = []; try{ for (let i = 0; i < localStorage.length; i++){ const k = localStorage.key(i); if (k.startsWith("optterm.")) ks.push([k.slice(8), (localStorage.getItem(k) || "").length]); } }catch{}
+  ks.sort((a, b) => a[0] < b[0] ? -1 : 1);
+  $("dKeys").innerHTML = ks.length ? ks.map(([k, n]) => `<li><span>${esc(k)}</span><span>${n} B</span></li>`).join("") : `<li><span style="color:var(--dim)">Nothing saved.</span></li>`;
+}
+function openDev(){ if (!isOwner()) return; document.querySelectorAll("#dev [data-msg]").forEach(m => m.textContent = ""); renderDev(); $("acct").hidden = true; $("side").classList.remove("open"); $("dev").hidden = false;
+  selDTab(ADM.tab); $("dev").querySelector(".x").focus(); loadAdmin().then(renderAdmin); }
+function closeDev(){ $("dev").hidden = true; }
+$("devBtn").onclick = openDev;
+
+/* admin: users & support. With a server these come from owner-only endpoints:
+   GET /api/admin/users, GET /api/admin/support, PATCH /api/admin/users/:name {plan},
+   PATCH /api/admin/support/:id {status}. Preview mode shows labelled sample data. */
+const ADM = { tab:"overview", users:[], tickets:[], sample:false, loaded:false, err:"", user:null, ticket:null };
+function selDTab(t, focus){
+  ADM.tab = t;
+  document.querySelectorAll("#dTabs [data-dtab]").forEach(b => b.setAttribute("aria-selected", b.dataset.dtab === t));
+  document.querySelectorAll("#dev [data-dpanel]").forEach(p => p.hidden = p.dataset.dpanel !== t);
+  $("dev").querySelector(".dbody").scrollTop = 0;
+  if (focus) $("dev").querySelector(`[data-dtab="${t}"]`).focus();
+}
+$("dTabs").addEventListener("click", e => { const b = e.target.closest("[data-dtab]"); if (b) selDTab(b.dataset.dtab); });
+$("dTabs").addEventListener("keydown", e => {
+  const tabs = [...$("dTabs").querySelectorAll("[role=tab]")], i = tabs.indexOf(document.activeElement), d = { ArrowRight:1, ArrowLeft:-1 }[e.key];
+  if (i < 0 || !d) return; e.preventDefault(); selDTab(tabs[(i + d + tabs.length) % tabs.length].dataset.dtab, true);
+});
+function sampleAdmin(){
+  let x = 917; const r = () => (x = (x * 16807) % 2147483647) / 2147483647, now = Date.now(), DAY = 864e5;
+  const stems = ["gammaflip","es_scalper","putwall","nqmike","thetagang","deltaneutral","vannacharm","tape_reader","zerodte","skewwatch","ivcrush","orderflow","spxlevels","callwall","dealerhedge","ndxnick","flowtrader","basisbro","pinrisk","volsurface"];
+  const users = [{ name:prof().name, email:prof().email || "owner@example.com", plan:"advanced", role:"owner", created:new Date(now - 75 * DAY).toISOString(), last_seen:new Date(now).toISOString() },
+                 { name:"demo", email:"demo@example.com", plan:"free", created:new Date(now - 70 * DAY).toISOString(), last_seen:new Date(now - 2 * 36e5).toISOString() }];
+  for (let i = 0; i < 46; i++){
+    const name = stems[i % stems.length] + (i >= stems.length ? Math.floor(r() * 90 + 10) : ""), age = Math.pow(r(), 1.6) * 60;
+    users.push({ name, email:`${name.replace(/_/g, ".")}@example.com`, plan:r() < .28 ? "advanced" : "free", created:new Date(now - age * DAY - r() * DAY).toISOString(), last_seen:new Date(now - r() * Math.min(age, 9) * DAY).toISOString() });
+  }
+  const T = [["Data looks wrong","The NQ put wall on the strike monitor is one strike lower than what I see on my broker's chain. Is that the 15 minute delay or a different expiry?",true],
+    ["Advanced access or billing","When live data launches will my Advanced price stay at the sale price, or go up to the regular price?",true],
+    ["Feature request","Could you add a 0DTE-only view? I mostly trade same-day expiries and the longer expiries crowd the gamma profile.",true],
+    ["Account or sign-in","I never got the password reset email. Checked spam too.",true],
+    ["Data looks wrong","Net drift chart went flat around 11:30 ET for about 20 minutes, then jumped. Missed snapshots?",false],
+    ["Something else","Love the grouped view. Is there a way to export the levels table to CSV?",false],
+    ["Feature request","Please add a dark theme for night sessions.",false]];
+  const pick = users.filter(u => u.role !== "owner");
+  const tickets = T.map(([topic, message, open], i) => { const u = pick[(i * 7 + 3) % pick.length];
+    return { id:`S-${1041 + i}`, user:u.name, email:u.email, topic, message, status:open ? "open" : "resolved", created:new Date(now - (i * 0.9 + r()) * DAY).toISOString(),
+             diagnostics:i % 2 ? null : { browser:"Chrome 131 · macOS", screen:"1512×945", instrument:i % 3 ? "ES" : "NQ", view:"grp", snapshot:"14:45 ET" } }; });
+  return { users, tickets };
+}
+async function getJ(url){ try{ const r = await fetch(url, { cache:"no-store", credentials:"same-origin" }); let j = null; try{ j = await r.json(); }catch{} return { status:r.status, ok:r.ok, j }; }catch{ return { status:0, ok:false, j:null }; } }
+const admErr = (st, path) => st === 401 || st === 403 ? "The server refused: this session isn't the owner." : st === 404 ? `Your server doesn't have GET ${path} yet.` : st === 0 ? NET : `The server answered ${st} for ${path}.`;
+async function loadAdmin(force){
+  if (ADM.loaded && !force) return;
+  ADM.err = "";
+  if (!AUTH.server){ Object.assign(ADM, sampleAdmin(), { sample:true, loaded:true }); return; }
+  const [u, t] = await Promise.all([getJ("./api/admin/users"), getJ("./api/admin/support")]);
+  ADM.sample = false; ADM.loaded = true;
+  ADM.users = u.ok && Array.isArray(u.j?.users) ? u.j.users : []; ADM.tickets = t.ok && Array.isArray(t.j?.tickets) ? t.j.tickets : [];
+  ADM.err = [!u.ok && admErr(u.status, "/api/admin/users"), !t.ok && admErr(t.status, "/api/admin/support")].filter(Boolean).join(" ");
+}
+const uPlan = u => u.role === "owner" ? "owner" : u.plan === "advanced" ? "advanced" : "free";
+const badge = pl => `<span class="plan${pl === "owner" ? " own" : pl === "advanced" ? " adv" : ""}">${pl.toUpperCase()}</span>`;
+function ago(iso){ const t = Date.parse(iso); if (isNaN(t)) return "—"; const m = (Date.now() - t) / 6e4;
+  return m < 2 ? "just now" : m < 60 ? `${Math.round(m)} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : m < 2880 ? "yesterday" : m < 43200 ? `${Math.round(m / 1440)} days ago` : fmtDate(iso); }
+const when = iso => { const d = new Date(iso); return isNaN(d) ? "—" : d.toLocaleString("en-US", { month:"short", day:"numeric", year:"numeric", hour:"numeric", minute:"2-digit" }); };
+const userRow = u => `<button class="ditem" type="button" data-user="${esc(u.name)}"><span class="av">${esc((u.name || "?").slice(0, 1).toUpperCase())}</span>
+  <span style="min-width:0"><b>${esc(u.name)}</b><em>${esc(u.email || "")}</em></span><span class="r">${badge(uPlan(u))}<span>joined ${esc(ago(u.created))}</span></span></button>`;
+const tRow = t => `<button class="ditem ${t.status === "open" ? "open" : ""}" type="button" data-ticket="${esc(t.id)}"><span class="tico" aria-hidden="true">${t.status === "open" ? "●" : "✓"}</span>
+  <span style="min-width:0"><b>${esc(t.topic)}</b><em>${esc(t.user)} · ${esc(String(t.message).slice(0, 90))}</em></span><span class="r"><span class="st ${t.status === "open" ? "open" : "resolved"}">${t.status === "open" ? "OPEN" : "RESOLVED"}</span><span>${esc(ago(t.created))}</span></span></button>`;
+const none = t => `<p class="dcount" style="margin:2px">${t}</p>`;
+function renderAdmin(){
+  document.querySelectorAll("#dev [data-sample]").forEach(el => el.hidden = !ADM.sample);
+  document.querySelectorAll("#dev [data-adminerr]").forEach(el => el.textContent = ADM.err);
+  const U = ADM.users, T = ADM.tickets, DAY = 864e5, now = Date.now();
+  const n = pl => U.filter(u => uPlan(u) === pl).length, adv = n("advanced"), open = T.filter(t => t.status === "open");
+  const price = parseFloat(String(PLANS.advanced.price).replace(/[^0-9.]/g, "")) || 0;
+  const tiles = [["Accounts", U.length, `${n("owner")} owner`], ["Free", n("free"), U.length ? `${Math.round(n("free") / U.length * 100)}% of accounts` : ""],
+    ["Advanced", adv, U.length ? `${Math.round(adv / U.length * 100)}% of accounts` : ""], ["New this week", U.filter(u => now - Date.parse(u.created) < 7 * DAY).length, "sign-ups, last 7 days"],
+    ["Open support", open.length, `${T.length} messages in all`], ["Est. monthly", "$" + Math.round(adv * price).toLocaleString("en-US"), `Advanced × ${PLANS.advanced.price}`]];
+  $("dTiles").innerHTML = tiles.map(([k, v, s]) => `<div class="dstat"><span>${k}</span><b>${esc(String(v))}</b><small>${esc(s)}</small></div>`).join("");
+  const days = Array.from({ length:30 }, (_, i) => { const d0 = new Date(now - (29 - i) * DAY); d0.setHours(0, 0, 0, 0); const d1 = +d0 + DAY;
+    return { d:d0, c:U.filter(u => { const t = Date.parse(u.created); return t >= +d0 && t < d1; }).length }; });
+  const mx = Math.max(1, ...days.map(d => d.c)), tot = days.reduce((a, d) => a + d.c, 0), md = d => d.toLocaleDateString("en-US", { month:"short", day:"numeric" });
+  $("dSignups").innerHTML = `<div class="bars" role="img" aria-label="${tot} sign-ups in the last 30 days, at most ${mx} in one day">${days.map(d => `<i class="${d.c ? "" : "z"}" style="height:${d.c ? Math.max(6, d.c / mx * 100) : 2}%" title="${md(d.d)}: ${d.c} sign-up${d.c === 1 ? "" : "s"}"></i>`).join("")}</div>
+    <div class="bax"><span>${md(days[0].d)}</span><span>${tot} in 30 days · busiest day ${mx}</span><span>Today</span></div>`;
+  const newest = [...U].sort((a, b) => Date.parse(b.created) - Date.parse(a.created)).slice(0, 5);
+  $("dNewest").innerHTML = newest.length ? newest.map(userRow).join("") : none("No accounts to show.");
+  $("dOpenSup").innerHTML = open.length ? open.slice(0, 5).map(tRow).join("") : none("No open messages.");
+  $("dSupCnt").textContent = open.length || "";
+  renderUsers(); renderTickets();
+}
+function renderUsers(){
+  const q = $("dUQ").value.trim().toLowerCase(), pl = $("dUPlan").value;
+  const L = ADM.users.filter(u => (!pl || uPlan(u) === pl) && (!q || `${u.name} ${u.email}`.toLowerCase().includes(q))).sort((a, b) => Date.parse(b.created) - Date.parse(a.created));
+  $("dUCount").textContent = `${L.length} of ${ADM.users.length} account${ADM.users.length === 1 ? "" : "s"} · newest first`;
+  $("dUsers").innerHTML = L.length ? L.slice(0, 300).map(userRow).join("") + (L.length > 300 ? none(`Showing the first 300. Search to narrow it down.`) : "") : none("No accounts match.");
+}
+function renderTickets(){
+  const q = $("dTQ").value.trim().toLowerCase(), st = $("dTS").value;
+  const L = ADM.tickets.filter(t => (!st || t.status === st) && (!q || `${t.topic} ${t.user} ${t.email} ${t.message}`.toLowerCase().includes(q))).sort((a, b) => Date.parse(b.created) - Date.parse(a.created));
+  $("dTCount").textContent = `${L.length} message${L.length === 1 ? "" : "s"} · newest first`;
+  $("dTickets").innerHTML = L.length ? L.map(tRow).join("") : none(st === "open" && !q ? "No open messages. Nice." : "No messages match.");
+}
+function showUser(name){
+  const u = ADM.users.find(x => x.name === name); if (!u) return;
+  selDTab("users"); ADM.user = name; const pl = uPlan(u), mine = ADM.tickets.filter(t => t.user === u.name);
+  $("dUserList").hidden = true; $("dUserOne").hidden = false;
+  $("dUserOne").innerHTML = `<button class="dback" type="button" data-back-users>← All users</button>
+    <div class="dhead"><span class="av">${esc(u.name.slice(0, 1).toUpperCase())}</span><div><h3>${esc(u.name)} ${badge(pl)}</h3><p>${esc(u.email || "")}</p></div></div>
+    <div class="dsec"><div class="box"><dl class="kv2">${[["Plan", pl === "owner" ? "Owner (full access)" : pl === "advanced" ? "Advanced" : "Free"], ["Joined", fmtDate(u.created)], ["Last seen", ago(u.last_seen)], ["Support messages", String(mine.length)]].map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join("")}</dl></div></div>
+    ${pl === "owner" ? "" : `<div class="dsec"><h4>Change plan</h4><form class="box" id="dUPlanForm"><div class="pref" style="border:0;padding-top:0"><label for="dUSetPlan">Plan</label>
+      <select id="dUSetPlan"><option value="free"${pl === "free" ? " selected" : ""}>Free</option><option value="advanced"${pl === "advanced" ? " selected" : ""}>Advanced (no charge)</option></select></div>
+      <div class="drow"><button class="b1" type="submit">Save plan</button>${u.email ? `<a class="b2" href="mailto:${encodeURI(u.email)}">Email ${esc(u.name)}</a>` : ""}</div><p class="msg" role="status" data-msg></p>
+      <p class="dnote">Giving Advanced here doesn't charge them. Moving a paying customer to Free doesn't cancel their subscription: do that in your payment provider.</p></form></div>`}
+    <div class="dsec"><h4>Their support messages</h4><div class="dlist">${mine.length ? mine.map(tRow).join("") : none("None.")}</div></div>`;
+  $("dev").querySelector(".dbody").scrollTop = 0; $("dUserOne").querySelector(".dback").focus();
+}
+function showTicket(id){
+  const t = ADM.tickets.find(x => x.id === id); if (!t) return;
+  selDTab("support"); ADM.ticket = id; const u = ADM.users.find(x => x.name === t.user), open = t.status === "open";
+  const subj = encodeURIComponent(`Re: ${t.topic} [${t.id}]`), body = encodeURIComponent(`Hi ${t.user},\n\n\n\n> ${String(t.message).replace(/\n/g, "\n> ")}`);
+  $("dTicketList").hidden = true; $("dTicketOne").hidden = false;
+  $("dTicketOne").innerHTML = `<button class="dback" type="button" data-back-tickets>← All messages</button>
+    <div class="dhead"><span class="tico" style="width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:rgba(80,58,30,.08)" aria-hidden="true">✉</span>
+      <div><h3>${esc(t.topic)} <span class="st ${open ? "open" : "resolved"}">${open ? "OPEN" : "RESOLVED"}</span></h3><p>${esc(t.id)} · ${esc(when(t.created))}</p></div></div>
+    <div class="dsec"><div class="box"><dl class="kv2"><dt>From</dt><dd>${u ? `<button class="dback" style="margin:0;padding:0;color:var(--ink);text-decoration:underline" type="button" data-user="${esc(t.user)}">${esc(t.user)}</button>` : esc(t.user)} ${u ? badge(uPlan(u)) : ""}</dd><dt>Email</dt><dd>${esc(t.email || "—")}</dd></dl></div></div>
+    <div class="dsec"><h4>Message</h4><div class="box"><p class="dmsg">${esc(t.message)}</p></div></div>
+    ${t.diagnostics ? `<div class="dsec"><h4>Diagnostics they attached</h4><div class="box"><pre class="dpre" style="margin:0">${esc(JSON.stringify(t.diagnostics, null, 2))}</pre></div></div>` : ""}
+    <div class="drow">${t.email ? `<a class="b1" href="mailto:${encodeURI(t.email)}?subject=${subj}&body=${body}">Reply by email</a>` : ""}
+      <button class="b2" type="button" data-tstatus="${open ? "resolved" : "open"}">${open ? "Mark resolved" : "Reopen"}</button></div>
+    <p class="msg" role="status" data-msg></p>`;
+  $("dev").querySelector(".dbody").scrollTop = 0; $("dTicketOne").querySelector(".dback").focus();
+}
+function backUsers(){ ADM.user = null; $("dUserOne").hidden = true; $("dUserList").hidden = false; renderUsers(); }
+function backTickets(){ ADM.ticket = null; $("dTicketOne").hidden = true; $("dTicketList").hidden = false; renderTickets(); }
+$("dev").addEventListener("click", async e => {
+  const u = e.target.closest("[data-user]"), t = e.target.closest("[data-ticket]");
+  if (u){ backTickets(); return showUser(u.dataset.user); }
+  if (t){ backUsers(); return showTicket(t.dataset.ticket); }
+  if (e.target.closest("[data-back-users]")) return backUsers();
+  if (e.target.closest("[data-back-tickets]")) return backTickets();
+  if (e.target.closest("[data-reload]")){ const b = e.target.closest("[data-reload]"); b.disabled = true; await loadAdmin(true); b.disabled = false; renderAdmin(); toast("Reloaded."); return; }
+  const sb = e.target.closest("[data-tstatus]");
+  if (sb){ const tk = ADM.tickets.find(x => x.id === ADM.ticket), m = $("dTicketOne").querySelector("[data-msg]"), st = sb.dataset.tstatus;
+    if (AUTH.server){ sb.disabled = true; const r = await post(`./api/admin/support/${encodeURIComponent(tk.id)}`, { status:st }, "PATCH"); sb.disabled = false;
+      if (!r.ok) return say(m, r.status === 404 ? "Your server doesn't have PATCH /api/admin/support/:id yet." : generic(r.status)); }
+    tk.status = st; renderAdmin(); showTicket(tk.id);
+    say($("dTicketOne").querySelector("[data-msg]"), (st === "resolved" ? "Marked resolved." : "Reopened.") + (ADM.sample ? " Sample data: not saved." : ""), true); }
+});
+$("dev").addEventListener("submit", async e => {
+  if (e.target.id !== "dUPlanForm") return; e.preventDefault();
+  const u = ADM.users.find(x => x.name === ADM.user), m = e.target.querySelector("[data-msg]"), pl = $("dUSetPlan").value, b = e.target.querySelector(".b1");
+  if (pl === u.plan) return say(m, "That's already their plan.");
+  if (AUTH.server){ b.disabled = true; const r = await post(`./api/admin/users/${encodeURIComponent(u.name)}`, { plan:pl }, "PATCH"); b.disabled = false;
+    if (!r.ok) return say(m, r.status === 404 ? "Your server doesn't have PATCH /api/admin/users/:name yet." : generic(r.status)); }
+  u.plan = pl; renderAdmin(); showUser(u.name);
+  say($("dUserOne").querySelector("[data-msg]"), `${u.name} is now on ${pl === "advanced" ? "Advanced" : "Free"}.` + (ADM.sample ? " Sample data: not saved." : ""), true);
+});
+$("dUQ").addEventListener("input", renderUsers); $("dUPlan").addEventListener("change", renderUsers);
+$("dTQ").addEventListener("input", renderTickets); $("dTS").addEventListener("change", renderTickets);
+$("dev").addEventListener("click", e => { if (e.target.closest("[data-close-dev]")) closeDev(); });
+addEventListener("keydown", e => { if (e.ctrlKey && e.shiftKey && (e.key === "D" || e.key === "d") && AUTH.user && isOwner()){ e.preventDefault(); $("dev").hidden ? openDev() : closeDev(); } });
+const dMsg = id => $(id).closest(".box").querySelector("[data-msg]");
+$("dView").addEventListener("click", e => { const b = e.target.closest("[data-as]"); if (!b) return;
+  AUTH.viewAs = b.dataset.as === "owner" ? null : b.dataset.as; renderWho(); renderDev(); toast(`Viewing the app as ${b.textContent}.`); });
+$("dShowUp").onclick = () => { closeDev(); $("upPlans").innerHTML = plansHTML(); $("up").querySelector("[data-msg]").textContent = ""; $("up").hidden = false; $("up").querySelector("[data-upgrade]").focus(); };
+$("dShowWel").onclick = () => { closeDev(); showWelcome(); };
+$("dResetFlags").onclick = () => {
+  let n = 0; try{ for (const k of Object.keys(localStorage)) if (/^optterm\.(upsell|welcomed)\./.test(k)){ localStorage.removeItem(k); n++; } }catch{}
+  say(dMsg("dResetFlags"), `Cleared ${n} first-run flag${n === 1 ? "" : "s"} in this browser. Other users' browsers aren't affected.`, true); renderKeys(); };
+$("dRefresh").onclick = async () => { const b = $("dRefresh"); b.disabled = true; await refresh(); b.disabled = false; renderDev(); say(dMsg("dRefresh"), "Refreshed both boards.", true); };
+$("dCopy").onclick = async () => { const m = dMsg("dCopy");
+  try{ await navigator.clipboard.writeText(JSON.stringify(snap(), null, 2)); say(m, `Copied the ${S.sym} snapshot.`, true); }catch{ say(m, "The browser blocked the clipboard. Try again after clicking in the page."); } };
+$("dPrice").addEventListener("submit", e => { e.preventDefault(); const m = e.currentTarget.querySelector("[data-msg]");
+  const now = parseFloat($("dPNow").value), was = $("dPWas").value.trim() ? parseFloat($("dPWas").value) : null;
+  if (!(now > 0)) return say(m, "Enter a price above 0.");
+  if (was !== null && !(was > now)) return say(m, "The was price has to be higher than the price.");
+  const f = v => "$" + (Number.isInteger(v) ? v : v.toFixed(2));
+  Object.assign(PLANS.advanced, { price:f(now), was:was ? f(was) : undefined, note:was ? `Sale price: regular ${f(was)} a month` : "Billed monthly" });
+  say(m, was ? `Previewing ${f(now)} (was ${f(was)}, ${pctOff(PLANS.advanced)}% off). Open the upgrade offer to see it.` : `Previewing ${f(now)} with no sale.`, true); });
+$("dPReset").onclick = () => { Object.assign(PLANS.advanced, PLAN0); renderDev(); say($("dPrice").querySelector("[data-msg]"), "Back to the price set in the code.", true); };
+$("dLogClear").onclick = () => { RLOG.length = 0; renderLog(); };
+$("dKeysClear").onclick = () => {
+  let n = 0; try{ for (const k of Object.keys(localStorage)) if (k.startsWith("optterm.") && k !== PREV_KEY){ localStorage.removeItem(k); n++; } }catch{}
+  renderKeys(); say(dMsg("dKeysClear"), `Cleared ${n} item${n === 1 ? "" : "s"}. You're still signed in; reload to start from the default layout.`, true); };
+$("dHash").addEventListener("submit", async e => { e.preventDefault(); const m = e.currentTarget.querySelector("[data-msg]"), a = $("dHPass").value, b = $("dHPass2").value;
+  $("dHOut").hidden = true;
+  if (a.length < 14) return say(m, "Use at least 14 characters.");
+  if (a !== b) return say(m, "The passwords don't match.");
+  const salt = crypto.getRandomValues(new Uint8Array(16)), iter = 310000, hash = await pbkdf2(a, salt, iter);
+  $("dHPass").value = $("dHPass2").value = "";
+  $("dHOut").value = `const OWNER = { user:"${OWNER ? OWNER.user : prof().name}", iter:${iter}, salt:"${b64e(salt)}", hash:"${hash}" };`; $("dHOut").hidden = false; $("dHOut").select();
+  say(m, "Copy this line into the code. The old password works until you do.", true); });
+
+setInterval(tickClock, 1000); tickClock();
+setInterval(() => { if (AUTH.user && !D) refresh(); }, 60000);
+startAuth();
+}
+</script>
+</body>
+</html>
