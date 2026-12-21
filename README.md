@@ -79,7 +79,23 @@ Copy `.env.example` to `.env` and fill in what you need; nothing is required to 
   without a mail server. Set `1` and the `SMTP_` settings to send for real.
 - `STRIPE_SECRET_KEY`, `STRIPE_PRICE_ID`, `STRIPE_WEBHOOK_SECRET`: billing stays off until all three are set
   (the Upgrade button says "Billing isn't set up on this server yet").
-- `SNAPSHOT_DIR`: optterm writes `ES.json` and `NQ.json` here. Until it does, the board shows demo data with a "Demo data" pill.
+- `SNAPSHOT_DIR` (default `data/snapshots`): optterm writes `ES.json` and `NQ.json` here. Until it does, the board
+  shows demo data with a "Demo data" pill, and the server log shows `GET /api/snapshot ... 404` (expected).
+
+## Connecting optterm
+
+optterm (the program that reads the Cboe chains every 15 minutes) writes the board's data. In optterm's `.env`, set
+`WEB_SNAPSHOT_DIR` to this app's `SNAPSHOT_DIR`, for example `WEB_SNAPSHOT_DIR=../optterm-web/data/snapshots`.
+After each snapshot it saves `ES.json` and `NQ.json` there, and signed-in users see them on their next refresh.
+Run both on the same machine (or give both access to one folder). To try it without market data:
+
+```
+python -m optterm demo-day
+python -m optterm export-web --demo --dir ../optterm-web/data/snapshots
+```
+
+Anything optterm can't compute (no gamma flip in range, no flow before the open, no expiry left after the close)
+arrives as `null` and the board shows a dash or "No data yet" in that spot.
 
 ## Project layout
 
@@ -143,7 +159,6 @@ The server turns preview mode off whenever it serves the page.
 
 - **Live data.** Advanced gets the same delayed data as Free for now. Selling live data needs a licence from the
   data vendor (Cboe / OPRA terms), and sharing derived Cboe data is governed by [Cboe's terms](https://www.cboe.com/use-of-content).
-- **Snapshots from optterm.** optterm has to write `ES.json` / `NQ.json` in the shape the page expects (shown in the page's footer under "Connect your own data").
 - **Email confirmation** on sign-up and email change.
 
 Nothing here is financial advice. The read is a fixed-rule summary of positioning, not a validated forecast.

@@ -6,7 +6,9 @@
 Set CHROMIUM_PATH to use a Chromium that's already installed."""
 from __future__ import annotations
 
+import copy
 import email
+import json
 import os
 import re
 import socket
@@ -173,6 +175,53 @@ def test_owner_dev_panel_with_real_data(page, browser, site):
     has_text(page, "#dUserOne [data-msg]", "now on Advanced")
     other.reload(); other.wait_for_selector("#app:not([hidden])")
     assert other.text_content("#hPlan") == "ADVANCED"
+
+
+def board_text_ok(pg) -> list[str]:
+    """Every widget in both views, futures and index prices: lines that show NaN, undefined or Infinity."""
+    bad = []
+    for mode in ("grp", "ind"):
+        pg.click(f'#modeSeg [data-v="{mode}"]')
+        while pg.locator("#lib .add").count():
+            pg.locator("#lib .add").first.click()
+        for px in ("fut", "idx"):
+            pg.click(f'#pxSeg [data-v="{px}"]')
+            bad += [ln for ln in pg.inner_text("#app").splitlines() if re.search(r"NaN|undefined|Infinity", ln)]
+    return bad
+
+
+def test_board_on_optterm_snapshots(page, site):
+    """ES: a file written by optterm's exporter. NQ: the same file with everything optterm can leave out
+    (no flip in range, no walls, no expiry left today, no skew, no flow yet, no previous close)."""
+    full = json.loads((ROOT / "tests" / "fixtures" / "optterm_ES.json").read_text())
+    sparse = copy.deepcopy(full)
+    sparse.update(symbol="NQ", fut="NQH7", index="NDX", kind="premarket", prev=None)
+    sparse["gex"].update(flip=None, call_wall=None, put_wall=None, max_gamma=None, net_prev=None)
+    sparse["oi"] = {"call_wall": None, "call_oi": None, "put_wall": None, "put_oi": None}
+    sparse["iv"].update(atm=None, atm_chg=None, em_day=None, walls=None, rr25=None, rr25_chg=None, put25=None,
+                        call25=None, rr_series=[], term=sparse["iv"]["term"][:1])
+    sparse["flow"] = {"t": [], "call": [], "put": [], "drift": []}
+    for c in sparse["read"]["components"]:
+        c.update(value=None, weight=0.0)
+    sparse["read"].update(score=0.0, bias="Neutral", side="neutral", confidence="low", favored=None)
+    site.snapshot_dir.mkdir(parents=True, exist_ok=True)
+    (site.snapshot_dir / "ES.json").write_text(json.dumps(full))
+    (site.snapshot_dir / "NQ.json").write_text(json.dumps(sparse))
+    try:
+        sign_in(page, "dev", OWNER_PW)                           # sign-ups are rate-limited per address
+        has_text(page, "#hQuote", "6,011.00")                     # optterm's futures price, not the page's demo
+        assert page.text_content("#hAsof") == full["asof"]
+        assert board_text_ok(page) == []
+        page.click('#inst [data-sym="NQ"]')
+        if shown(page, "#ov"):
+            page.click("#welGo")
+        assert board_text_ok(page) == []                          # ends in the individual view
+        has_text(page, "#board", "No data yet this session")
+        has_text(page, "#board", "No IV walls")
+        has_text(page, "#board", "Low")                          # optterm's confidence word
+    finally:
+        for f in ("ES.json", "NQ.json"):
+            (site.snapshot_dir / f).unlink(missing_ok=True)
 
 
 def test_phone_layout(browser, site):
