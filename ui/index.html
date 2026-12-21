@@ -96,6 +96,9 @@ main{display:flex;flex-direction:column;gap:14px}
 .tick{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
 .tick .tk{font:600 20px var(--mono);letter-spacing:-.3px}
 .tick .tk small{font:500 12px var(--mono);color:var(--amb);margin-left:6px}
+.tick .tk .px{margin-left:12px}
+.tick .tk .at{margin-left:12px;color:var(--muted);font-weight:500}
+.tick .tk .at small{color:var(--dim);margin-left:4px}
 .tick .nm{color:var(--muted);font-size:13px}
 .quote{display:flex;gap:22px;align-items:baseline;flex-wrap:wrap}
 .q{display:flex;flex-direction:column}
@@ -1464,11 +1467,14 @@ addEventListener("keydown", e => {
 
 /* ───────────── header + toolbar ───────────── */
 function renderHeader(){
-  const s = snap(), ch = ok(s.prev) ? s.spot - s.prev : null, idx = S.px === "idx";
-  $("hTk").innerHTML = `${esc(idx ? s.index : s.fut)}<small>Index</small>`;
+  const s = snap(), ch = ok(s.prev) ? s.spot - s.prev : null, idx = S.px === "idx", at = quoteTime(s);
+  // top line: contract, price, and the time that price was trading at (the delayed quote time)
+  $("hTk").innerHTML = `${esc(idx ? s.index : s.fut)}<span class="px">${fp(s.spot)}</span><span class="at">${esc(at)}<small>ET</small></span>`;
+  $("hTk").title = `${idx ? s.index : s.fut} ${fp(s.spot)} as of ${at} ET. Cboe delayed quotes, about 15 minutes behind.`;
+  document.title = `${idx ? s.index : s.fut} ${fp(s.spot)} ${at} · optterm`;
   $("hNm").textContent = idx ? `${s.index} cash index · levels shown in index points` : s.name;
   $("hQuote").innerHTML = [
-    ["Last", fp(s.spot), "big"], ["Chg", ok(ch) ? `<span class="${cls(ch)}">${fd(ch)} ${fpc(ch / s.prev)}</span>` : "—"],
+    ["Chg", ok(ch) ? `<span class="${cls(ch)}">${fd(ch)} ${fpc(ch / s.prev)}</span>` : "—"],
     [idx ? s.fut : s.index, idx ? nf2(s.spot) : nf2(s.spot - s.basis)], ["Basis", fd(s.basis)],
   ].map(([l, v, c]) => `<div class="q"><span class="l">${esc(l)}</span><span class="v ${c || ""}">${v}</span></div>`).join("");
   $("hAsof").textContent = s.asof; $("demoPill").hidden = !s.demo;
@@ -1478,6 +1484,13 @@ function renderHeader(){
   $("modeHint").textContent = S.mode === "grp" ? "Related data sets share one panel: Flow, Gamma, Levels, Volatility. Use SPLIT on a panel to break it apart." : "Each data set is its own panel, so you can place net call, net put and net drift separately.";
   document.querySelectorAll("#modeSeg button").forEach(b => b.setAttribute("aria-pressed", b.dataset.v === S.mode));
   document.querySelectorAll("#pxSeg button").forEach(b => b.setAttribute("aria-pressed", b.dataset.v === S.px));
+}
+/* "9:32", or "Fri 16:00" when the snapshot is from an earlier day (overnight, weekends) */
+function quoteTime(s){
+  const t = String(s.asof || "").replace(/ ET$/, "").replace(/^0(\d)/, "$1");
+  if (!s.asof_utc) return t;
+  const day = d => d.toLocaleDateString("en-US", { timeZone:"America/New_York" }), q = new Date(s.asof_utc);
+  return day(q) === day(new Date()) ? t : `${q.toLocaleDateString("en-US", { timeZone:"America/New_York", weekday:"short" })} ${t}`;
 }
 function tickClock(){ const q = 900000, left = q - (Date.now() % q); $("hNext").textContent = `${Math.floor(left / 60000)}:${String(Math.floor(left / 1000) % 60).padStart(2, "0")}`; }
 
@@ -1556,7 +1569,7 @@ async function enter(u){
 }
 async function signOut(msg){
   if (AUTH.server){ try{ await fetch("./api/logout", { method:"POST", credentials:"same-origin" }); }catch{} }
-  prevClear(); AUTH.user = null; AUTH.profile = null; AUTH.viewAs = null; Object.assign(ADM, { tab:"overview", users:[], tickets:[], loaded:false, user:null, ticket:null }); backUsers(); backTickets(); $("devBtn").hidden = true; $("dev").hidden = true; $("acct").hidden = true; $("up").hidden = true; S.snaps = {}; ro.disconnect(); $("board").innerHTML = ""; $("side").classList.remove("open");
+  prevClear(); AUTH.user = null; AUTH.profile = null; AUTH.viewAs = null; Object.assign(ADM, { tab:"overview", users:[], tickets:[], loaded:false, user:null, ticket:null }); backUsers(); backTickets(); $("devBtn").hidden = true; $("dev").hidden = true; $("acct").hidden = true; $("up").hidden = true; S.snaps = {}; ro.disconnect(); $("board").innerHTML = ""; $("side").classList.remove("open"); document.title = "optterm terminal";
   showLogin(msg);
 }
 const VIEWS = ["signin", "create", "forgot", "sent", "reset"];

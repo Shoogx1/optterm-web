@@ -209,7 +209,10 @@ def test_board_on_optterm_snapshots(page, site):
     (site.snapshot_dir / "NQ.json").write_text(json.dumps(sparse))
     try:
         sign_in(page, "dev", OWNER_PW)                           # sign-ups are rate-limited per address
-        has_text(page, "#hQuote", "6,011.00")                     # optterm's futures price, not the page's demo
+        has_text(page, "#hTk", "ESH7")                           # top line: contract, price, quote time
+        has_text(page, "#hTk", "6,011.00")                       # optterm's futures price, not the page's demo
+        has_text(page, "#hTk", "16:00")
+        assert "ESH7 6,011.00" in page.title()
         assert page.text_content("#hAsof") == full["asof"]
         assert board_text_ok(page) == []
         page.click('#inst [data-sym="NQ"]')
